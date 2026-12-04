@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MeshStandardMaterial, Texture } from "three";
+import { MeshPhysicalMaterial, MeshStandardMaterial, Texture } from "three";
 import { applyPaint, cameraDirection, findPaintMaterials, readFrontAxis } from "../src/features/demo/garageControls.ts";
 
 test("front, side and rear align to the configured vehicle orientation", () => {
@@ -13,17 +13,22 @@ test("front, side and rear align to the configured vehicle orientation", () => {
   assert.equal(readFrontAxis("constructor"), undefined);
 });
 
-test("paint only changes the configured material and restores its original color and texture", () => {
+test("paint only changes the configured material and restores its original surface and texture", () => {
   const texture = new Texture();
-  const body = new MeshStandardMaterial({ name: "skin_0", color: "#dad7cc", map: texture });
+  const body = new MeshPhysicalMaterial({
+    name: "skin_0", color: "#dad7cc", map: texture, metalness: .05, roughness: .2,
+    clearcoat: .07, clearcoatRoughness: .25, specularIntensity: .0625
+  });
   const wheel = new MeshStandardMaterial({ name: "wheel", color: "#444444" });
   const matches = findPaintMaterials([body, wheel], "skin_0");
   assert.deepEqual(findPaintMaterials([body, wheel]), []);
-  applyPaint(matches, "#3563a2");
+  applyPaint(matches, { color: "#3563a2", metalness: .4, roughness: .33, clearcoat: .96, clearcoatRoughness: .14, specularIntensity: .92 });
   assert.equal(body.color.getHexString(), "3563a2");
   assert.equal(wheel.color.getHexString(), "444444");
+  assert.deepEqual([body.metalness, body.roughness, body.clearcoat, body.clearcoatRoughness, body.specularIntensity], [.4, .33, .96, .14, .92]);
   assert.equal(body.map, texture);
   applyPaint(matches, null);
   assert.equal(body.color.getHexString(), "dad7cc");
+  assert.deepEqual([body.metalness, body.roughness, body.clearcoat, body.clearcoatRoughness, body.specularIntensity], [.05, .2, .07, .25, .0625]);
   assert.equal(body.map, texture);
 });

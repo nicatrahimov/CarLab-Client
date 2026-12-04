@@ -1,6 +1,6 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { GarageScene } from "./GarageScene";
-import { readFrontAxis, type FrontAxis, type GarageView } from "./garageControls";
+import { readFrontAxis, type FrontAxis, type GarageView, type PaintFinish } from "./garageControls";
 import { readLocalModel, type LocalModel } from "./localModel";
 import "./garage.css";
 
@@ -12,10 +12,20 @@ const views: { id: GarageView; label: string }[] = [
   { id: "overview", label: "Overview" }, { id: "front", label: "Front" },
   { id: "side", label: "Side" }, { id: "rear", label: "Rear" }
 ];
-const paints = [
-  { name: "Original", color: null }, { name: "Graphite", color: "#3d444b" },
-  { name: "Steel Blue", color: "#3563a2" }, { name: "Crimson", color: "#b52d3e" },
-  { name: "Sage", color: "#667957" }
+const paints: { name: string; swatch: string; finish: PaintFinish | null }[] = [
+  { name: "Original", swatch: "#eeeeec", finish: null },
+  { name: "Graphite", swatch: "#4a515b", finish: {
+    color: "#343942", metalness: .56, roughness: .34, clearcoat: .92, clearcoatRoughness: .17, specularIntensity: .9
+  } },
+  { name: "Steel Blue", swatch: "#275cac", finish: {
+    color: "#123d87", metalness: .49, roughness: .31, clearcoat: .95, clearcoatRoughness: .14, specularIntensity: .94
+  } },
+  { name: "Crimson", swatch: "#ba273e", finish: {
+    color: "#a11933", metalness: .36, roughness: .32, clearcoat: .94, clearcoatRoughness: .13, specularIntensity: .93
+  } },
+  { name: "Sage", swatch: "#597547", finish: {
+    color: "#456138", metalness: .42, roughness: .37, clearcoat: .86, clearcoatRoughness: .19, specularIntensity: .88
+  } }
 ];
 
 const hasDefaultFile = import.meta.env.VITE_CARLAB_DEMO_DEFAULT === "true";
@@ -150,7 +160,7 @@ export default function LocalGarage() {
                 {paints.map(option => (
                   <button key={option.name} type="button" className="garage-swatch" aria-label={`${option.name} paint`}
                     title={option.name} aria-pressed={paint.name === option.name} onClick={() => setPaint(option)}>
-                    <span aria-hidden="true" style={{ backgroundColor: option.color ?? "#eeeeec" }} />
+                    <span aria-hidden="true" style={{ backgroundColor: option.swatch }} />
                   </button>
                 ))}
               </div>
@@ -171,7 +181,7 @@ export default function LocalGarage() {
             <p className="garage-message" role="alert">{status.message}</p>)}
           {status.kind === "ready" && (supportsWebGL ? (
             <ViewerBoundary fallback={<GarageFallback poster={status.poster} />}>
-              <GarageScene model={status.model} reset={resetCamera} frontAxis={status.frontAxis} view={view} paint={paint.color} />
+              <GarageScene model={status.model} reset={resetCamera} frontAxis={status.frontAxis} view={view} paint={paint.finish} />
             </ViewerBoundary>
           ) : <GarageFallback poster={status.poster} />)}
         </section>
