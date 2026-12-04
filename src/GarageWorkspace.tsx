@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type MouseEvent } from "react";
 import { VehicleLibrary, type LibraryState } from "./features/catalog/VehicleLibrary";
 import { loadVehicles } from "./features/catalog/catalog";
-import { updateGarageBuild, type GarageAppearance, type GarageBuild, type GarageBuildTarget } from "./features/demo/garageBuild";
+import { garageBuildKey, updateGarageBuild, type GarageAppearance, type GarageBuild, type GarageBuildTarget } from "./features/demo/garageBuild";
+import { loadGarageBuild, saveGarageBuild } from "./features/demo/garageBuildStorage";
 
 const Garage = lazy(() => import("./features/demo/LocalGarage"));
 const defaultVehicleId = import.meta.env.DEV ? import.meta.env.VITE_CARLAB_DEFAULT_VEHICLE || null : null;
@@ -22,6 +23,7 @@ export function GarageWorkspace() {
   const [attempt, setAttempt] = useState(0);
   const [photoMode, setPhotoMode] = useState(false);
   const [builds, setBuilds] = useState(() => new Map<string, GarageBuild>());
+  const [buildStorageFailed, setBuildStorageFailed] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,8 +59,22 @@ export function GarageWorkspace() {
     setAttempt(value => value + 1);
   }
 
+  const restoreBuild = useCallback(async (target: GarageBuildTarget) => {
+    try {
+      const saved = await loadGarageBuild(target);
+      if (saved) {
+        const key = garageBuildKey(target);
+        setBuilds(current => current.has(key) ? current : new Map(current).set(key, saved));
+      }
+    } catch {
+      setBuildStorageFailed(true);
+    }
+  }, []);
+
   function updateBuild(target: GarageBuildTarget, change: Partial<GarageAppearance>) {
-    setBuilds(current => new Map(current).set(target.vehicleId, updateGarageBuild(current.get(target.vehicleId), target, change)));
+    const key = garageBuildKey(target);
+    setBuilds(current => new Map(current).set(key, updateGarageBuild(current.get(key), target, change)));
+    void saveGarageBuild(target, change).catch(() => setBuildStorageFailed(true));
   }
 
   const vehicles = catalog.status === "ready" ? catalog.vehicles : [];
@@ -80,7 +96,7 @@ export function GarageWorkspace() {
         {vehicleId || route.local ? (
           <Suspense fallback={<div className="workspace-empty" role="status">Opening the garage…</div>}>
             <Garage key={vehicleId ?? "local"} vehicleId={vehicleId} preview={preview} photoMode={photoMode} setPhotoMode={setPhotoMode}
-              build={vehicleId ? builds.get(vehicleId) : undefined} onBuildChange={updateBuild} />
+              builds={builds} onLoadBuild={restoreBuild} onBuildChange={updateBuild} buildStorageFailed={buildStorageFailed} />
           </Suspense>
         ) : (
           <section className="workspace-empty">

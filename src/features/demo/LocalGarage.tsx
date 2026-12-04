@@ -1,7 +1,7 @@
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { loadVehicle, type Vehicle } from "../catalog/catalog";
 import { GarageScene, type GarageLighting } from "./GarageScene";
-import { defaultAppearance, readBuildAppearance, type GarageAppearance, type GarageBuild, type GarageBuildTarget } from "./garageBuild";
+import { defaultAppearance, garageBuildKey, readBuildAppearance, type GarageAppearance, type GarageBuild, type GarageBuildTarget } from "./garageBuild";
 import { readFrontAxis, type FrontAxis, type GarageView, type MaterialFinish } from "./garageControls";
 import { readLocalModel, type VehicleModelOptions, type LocalModel } from "./localModel";
 import "./garage.css";
@@ -100,9 +100,10 @@ class ViewerBoundary extends Component<{ children: ReactNode; fallback: ReactNod
   }
 }
 
-export default function LocalGarage({ vehicleId, preview, photoMode, setPhotoMode, build, onBuildChange }: {
+export default function LocalGarage({ vehicleId, preview, photoMode, setPhotoMode, builds, onLoadBuild, onBuildChange, buildStorageFailed }: {
   vehicleId: string | null; preview?: Vehicle; photoMode: boolean; setPhotoMode: (enabled: boolean) => void;
-  build?: GarageBuild; onBuildChange: (target: GarageBuildTarget, change: Partial<GarageAppearance>) => void;
+  builds: ReadonlyMap<string, GarageBuild>; onLoadBuild: (target: GarageBuildTarget) => Promise<void>;
+  onBuildChange: (target: GarageBuildTarget, change: Partial<GarageAppearance>) => void; buildStorageFailed: boolean;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const photoButton = useRef<HTMLButtonElement>(null);
@@ -143,7 +144,8 @@ export default function LocalGarage({ vehicleId, preview, photoMode, setPhotoMod
       poster = posterUrl ?? undefined;
       if (controller.signal.aborted) return;
       setStatus({ kind: "loading", name: displayName, poster });
-      const response = await fetch(modelUrl, { signal: controller.signal });
+      const buildTarget = { vehicleId: vehicle.id, vehicleVersion: vehicle.version, modelUrl };
+      const [response] = await Promise.all([fetch(modelUrl, { signal: controller.signal }), onLoadBuild(buildTarget)]);
       if (!response.ok) throw new Error("The registered 3D model could not be loaded.");
       const file = new File([await response.blob()], `${displayName}.glb`, { type: "model/gltf-binary" });
       const options: VehicleModelOptions = {
@@ -153,7 +155,6 @@ export default function LocalGarage({ vehicleId, preview, photoMode, setPhotoMod
         angelEyes: profile?.angelEyes ?? undefined
       };
       if (controller.signal.aborted) return;
-      const buildTarget = { vehicleId: vehicle.id, vehicleVersion: vehicle.version, modelUrl };
       setSelection({ file, poster, options, frontAxis: readFrontAxis(profile?.frontAxis ?? null), buildTarget });
     }
     openVehicle().catch((error: unknown) => {
@@ -162,7 +163,7 @@ export default function LocalGarage({ vehicleId, preview, photoMode, setPhotoMod
       }
     });
     return () => controller.abort();
-  }, [vehicleId]);
+  }, [vehicleId, onLoadBuild]);
 
   useEffect(() => {
     if (!selection) return;
@@ -208,7 +209,7 @@ export default function LocalGarage({ vehicleId, preview, photoMode, setPhotoMod
   const canInspect = status.kind === "ready" && supportsWebGL;
   const title = status.kind === "ready" ? status.name.replace(/\.glb$/i, "") : preview?.displayName ?? (vehicleId ? "3D garage" : "Local GLB");
   const buildTarget = status.kind === "ready" ? status.buildTarget : undefined;
-  const appearance = buildTarget ? readBuildAppearance(build, buildTarget) : localAppearance;
+  const appearance = buildTarget ? readBuildAppearance(builds.get(garageBuildKey(buildTarget)), buildTarget) : localAppearance;
   const paint = paints.find(option => option.id === appearance.paintId) ?? paints[0];
   const wheels = wheelFinishes.find(option => option.id === appearance.wheelFinishId) ?? wheelFinishes[0];
   const exhaust = exhaustFinishes.find(option => option.id === appearance.exhaustFinishId) ?? exhaustFinishes[0];
@@ -305,6 +306,9 @@ export default function LocalGarage({ vehicleId, preview, photoMode, setPhotoMod
               onSelect={option => changeAppearance({ exhaustFinishId: option.id })} />
           )}
         </div>
+      )}
+      {buildTarget && buildStorageFailed && !photoMode && (
+        <p className="garage-storage-message" role="status">Storage is unavailable. Changes are kept while this page is open.</p>
       )}
     </section>
   );

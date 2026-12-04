@@ -17,7 +17,7 @@ The library requests `/api/catalog/vehicles` and the workspace initially selects
 
 Set the vehicle's front axis, glTF material names and supported node mappings in its registered `viewer` profile. Camera, paint, wheel, exhaust and lamp controls use the matched data for each vehicle. Finish changes preserve the model's texture maps. A neutral base color texture gives the most faithful paint colors.
 
-While the workspace is open, switching between registered vehicles preserves each vehicle's paint, wheel finish, exhaust finish and angel-eye setting. Each draft references its vehicle and base asset versions. A changed version starts with the default appearance.
+The garage automatically saves each registered vehicle's paint, wheel finish, exhaust finish and angel-eye setting in this browser's IndexedDB. Drafts are restored after switching vehicles or reopening the page. Each draft references its exact vehicle and base asset versions. A new version starts with the default appearance, and a damaged draft falls back to defaults.
 
 In development, open **Local GLB** to select or drop a self-contained GLB in the same workspace. Set `VITE_CARLAB_DEFAULT_VEHICLE` to a registered ID in `.env.local` to prefer that vehicle on the home page and use `/?demo` as its shortcut. With no default, `/?demo` opens the local picker.
 
