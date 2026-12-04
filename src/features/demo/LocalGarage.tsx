@@ -150,7 +150,7 @@ export default function LocalGarage({ vehicleId, preview, photoMode, setPhotoMod
       const options: VehicleModelOptions = {
         paintMaterial: profile?.paintMaterial ?? undefined,
         wheelMaterial: profile?.wheelMaterial ?? undefined,
-        exhaustNode: profile?.exhaustNode ?? undefined,
+        exhaustNodes: profile?.exhaustNodes ?? (profile?.exhaustNode ? [profile.exhaustNode] : undefined),
         angelEyes: profile?.angelEyes ?? undefined
       };
       if (controller.signal.aborted) return;

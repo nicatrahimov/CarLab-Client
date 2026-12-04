@@ -68,17 +68,23 @@ test("angel eyes switch only the paired lamp nodes", () => {
   assert.deepEqual([unlit.visible, lit.visible, rearLamp.visible], [false, true, true]);
 });
 
-test("exhaust tip finishes preserve a texture shared with another exhaust mesh", () => {
+test("one exhaust finish updates both sets of tips without recoloring the muffler", () => {
   const texture = new Texture();
   const shared = new MeshStandardMaterial({ color: "#94969b", map: texture });
   const geometry = new BoxGeometry();
-  const tips = new Mesh(geometry, shared);
+  const left = new Mesh(geometry, shared);
+  const right = new Mesh(geometry, shared);
   const muffler = new Mesh(geometry, shared);
-  const tipMaterials = captureFinishMaterials(isolateMeshMaterials(tips));
+  const rightMount = new Object3D().add(right);
+  const tipMaterials = captureFinishMaterials(isolateMeshMaterials([left, rightMount, right]));
+  assert.equal(tipMaterials.length, 1);
   applyFinish(tipMaterials, { color: "#3e3f43", metalness: .24, roughness: .42, clearcoat: .16, clearcoatRoughness: .3, specularIntensity: .82 });
-  assert.equal(tips.material.color.getHexString(), "3e3f43");
-  assert.equal(tips.material.map, texture);
+  for (const tips of [left, right]) {
+    assert.equal(tips.material.color.getHexString(), "3e3f43");
+    assert.equal(tips.material.map, texture);
+  }
   assert.equal(muffler.material.color.getHexString(), "94969b");
   applyFinish(tipMaterials, null);
-  assert.equal(tips.material.color.getHexString(), "94969b");
+  assert.equal(left.material.color.getHexString(), "94969b");
+  assert.equal(right.material.color.getHexString(), "94969b");
 });

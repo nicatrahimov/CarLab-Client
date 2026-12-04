@@ -11,7 +11,7 @@ export function setAngelEyes(eyes: AngelEyes | undefined, enabled: boolean): voi
   eyes.lit.visible = enabled;
 }
 
-export function isolateMeshMaterials(root: Object3D | undefined): Set<Material> {
+export function isolateMeshMaterials(roots: Iterable<Object3D>): Set<Material> {
   const replacements = new Map<Material, Material>();
   const clone = (material: Material) => {
     const existing = replacements.get(material);
@@ -20,10 +20,15 @@ export function isolateMeshMaterials(root: Object3D | undefined): Set<Material> 
     replacements.set(material, copy);
     return copy;
   };
-  root?.traverse(object => {
-    if (!(object instanceof Mesh)) return;
-    object.material = Array.isArray(object.material) ? object.material.map(clone) : clone(object.material);
-  });
+  const meshes = new Set<Mesh>();
+  for (const root of roots) {
+    root.traverse(object => {
+      if (object instanceof Mesh) meshes.add(object);
+    });
+  }
+  for (const mesh of meshes) {
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(clone) : clone(mesh.material);
+  }
   return new Set(replacements.values());
 }
 

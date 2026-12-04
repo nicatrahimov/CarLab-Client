@@ -11,7 +11,7 @@ import { captureFinishMaterials, findFinishMaterials, isolateMeshMaterials, type
 export type VehicleModelOptions = {
   paintMaterial?: string;
   wheelMaterial?: string;
-  exhaustNode?: string;
+  exhaustNodes?: string[];
   angelEyes?: AngelEyesOption;
 };
 
@@ -66,8 +66,8 @@ export async function readLocalModel(file: File, options: VehicleModelOptions): 
     }
     const paintMaterials = findFinishMaterials(materials, options.paintMaterial);
     const wheelMaterials = options.wheelMaterial === options.paintMaterial ? [] : findFinishMaterials(materials, options.wheelMaterial);
-    const exhaustNode = options.exhaustNode ? namedNodes.get(options.exhaustNode) : undefined;
-    const exhaustCopies = isolateMeshMaterials(exhaustNode);
+    const exhaustNodes = (options.exhaustNodes ?? []).map(name => namedNodes.get(name));
+    const exhaustCopies = isolateMeshMaterials(exhaustNodes.every(node => node !== undefined) ? exhaustNodes : []);
     for (const material of exhaustCopies) materials.add(material);
     const exhaustMaterials = captureFinishMaterials(exhaustCopies);
     const angelEyes = configureAngelEyes(options.angelEyes, namedNodes, geometries, materials);

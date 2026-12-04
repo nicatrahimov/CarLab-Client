@@ -19,6 +19,7 @@ export type VehicleGarage = {
     paintMaterial: string | null;
     wheelMaterial: string | null;
     exhaustNode: string | null;
+    exhaustNodes?: string[] | null;
     angelEyes: AngelEyesOption | null;
   } | null;
 };
