@@ -70,7 +70,7 @@ function CameraControls({ height, reset, frontAxis, view }: {
     controls.minDistance = 2.8;
     controls.maxDistance = 27;
     controls.maxPolarAngle = Math.PI * .49;
-    controls.target.set(0, height / 2, 0);
+    controls.target.set(0, height * .41, 0);
     const distance = Math.min(controls.maxDistance, Math.max(4.8, 8.9 * size.height / Math.max(1, size.width), height * 1.9));
     const last = lastFrame.current;
     const keepPose = last && last.reset === reset && last.frontAxis === frontAxis && last.view === view && last.height === height;

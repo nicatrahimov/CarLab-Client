@@ -1,12 +1,12 @@
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { loadVehicle } from "../catalog/catalog";
+import { loadVehicle, type Vehicle } from "../catalog/catalog";
 import { GarageScene, type GarageLighting } from "./GarageScene";
 import { readFrontAxis, type FrontAxis, type GarageView, type MaterialFinish } from "./garageControls";
 import { readLocalModel, type VehicleModelOptions, type LocalModel } from "./localModel";
 import "./garage.css";
 
 type Selection = { file: File; poster?: string; frontAxis?: FrontAxis; options: VehicleModelOptions };
-type Status = { kind: "empty" } | { kind: "loading"; name: string } | { kind: "failed"; message: string; poster?: string } |
+type Status = { kind: "empty" } | { kind: "loading"; name: string; poster?: string } | { kind: "failed"; message: string; poster?: string } |
   { kind: "ready"; name: string; model: LocalModel; poster?: string; frontAxis?: FrontAxis };
 type FinishOption = { name: string; swatch: string; finish: MaterialFinish | null };
 
@@ -68,7 +68,7 @@ function FinishSwatches({ label, ariaLabel, options, selected, onSelect }: {
 }) {
   return (
     <div className="garage-finishes" role="group" aria-label={ariaLabel}>
-      <span className="garage-finish-label" aria-live="polite">{label} · {selected.name}</span>
+      <div className="garage-finish-label"><span>{label}</span><strong aria-live="polite">{selected.name}</strong></div>
       <div className="garage-finish-options">
         {options.map(option => (
           <button key={option.name} type="button" className="garage-swatch" aria-label={`${option.name} ${ariaLabel.toLowerCase()}`}
@@ -99,7 +99,9 @@ class ViewerBoundary extends Component<{ children: ReactNode; fallback: ReactNod
   }
 }
 
-export default function LocalGarage({ vehicleId }: { vehicleId: string | null }) {
+export default function LocalGarage({ vehicleId, preview, photoMode, setPhotoMode }: {
+  vehicleId: string | null; preview?: Vehicle; photoMode: boolean; setPhotoMode: (enabled: boolean) => void;
+}) {
   const fileInput = useRef<HTMLInputElement>(null);
   const photoButton = useRef<HTMLButtonElement>(null);
   const exitPhotoButton = useRef<HTMLButtonElement>(null);
@@ -113,7 +115,6 @@ export default function LocalGarage({ vehicleId }: { vehicleId: string | null })
   const [exhaust, setExhaust] = useState(exhaustFinishes[0]);
   const [angelEyesOn, setAngelEyesOn] = useState(false);
   const [lighting, setLighting] = useState<GarageLighting>("day");
-  const [photoMode, setPhotoMode] = useState(false);
 
   useLayoutEffect(() => {
     if (!photoMode) {
@@ -128,7 +129,7 @@ export default function LocalGarage({ vehicleId }: { vehicleId: string | null })
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [photoMode]);
+  }, [photoMode, setPhotoMode]);
 
   useEffect(() => {
     if (!vehicleId) return;
@@ -142,7 +143,7 @@ export default function LocalGarage({ vehicleId }: { vehicleId: string | null })
       const { modelUrl, posterUrl, profile } = vehicle.garage;
       poster = posterUrl ?? undefined;
       if (controller.signal.aborted) return;
-      setStatus({ kind: "loading", name: displayName });
+      setStatus({ kind: "loading", name: displayName, poster });
       const response = await fetch(modelUrl, { signal: controller.signal });
       if (!response.ok) throw new Error("The registered 3D model could not be loaded.");
       const file = new File([await response.blob()], `${displayName}.glb`, { type: "model/gltf-binary" });
@@ -207,18 +208,14 @@ export default function LocalGarage({ vehicleId }: { vehicleId: string | null })
     setStatus({ kind: "empty" });
   }
 
+  const canInspect = status.kind === "ready" && supportsWebGL;
+  const title = status.kind === "ready" ? status.name.replace(/\.glb$/i, "") : preview?.displayName ?? (vehicleId ? "3D garage" : "Local GLB");
+
   return (
-    <>
-      <header className="masthead" inert={photoMode}>
-        <span className="mark" aria-hidden="true" />CarLab
-        <a className="masthead-link" href="/?library">Vehicle library</a>
-      </header>
-      <main className="garage">
-        <section className="garage-heading" aria-labelledby="garage-title" inert={photoMode}>
-          <div>
-            <h1 id="garage-title">{status.kind === "ready" ? status.name.replace(/\.glb$/i, "") : vehicleId ? "3D garage" : "Local 3D garage"}</h1>
-            {!vehicleId && <p>{status.kind === "ready" ? "Local vehicle preview" : "Open a vehicle GLB from your device."}</p>}
-          </div>
+    <section className="garage" aria-labelledby="garage-title">
+      <div className="garage-deck">
+        <header className="garage-heading" inert={photoMode}>
+          <h1 id="garage-title">{title}</h1>
           {!vehicleId && <>
             <button type="button" onClick={() => fileInput.current?.click()}>{selection ? "Replace GLB" : "Open GLB"}</button>
             <input ref={fileInput} type="file" hidden accept=".glb,model/gltf-binary" aria-label="Vehicle GLB file"
@@ -228,16 +225,7 @@ export default function LocalGarage({ vehicleId }: { vehicleId: string | null })
                 if (selected) open(selected);
               }} />
           </>}
-        </section>
-        {status.kind === "ready" && supportsWebGL && (
-          <div className="garage-controls" inert={photoMode}>
-            {status.frontAxis && (
-              <div className="garage-views" role="group" aria-label="Camera views">
-                {views.map(option => (
-                  <button key={option.id} type="button" onClick={() => frame(option.id)}>{option.label}</button>
-                ))}
-              </div>
-            )}
+          {canInspect && (
             <div className="garage-studio">
               <div className="garage-lighting" role="group" aria-label="Studio lighting">
                 {lights.map(option => (
@@ -247,23 +235,10 @@ export default function LocalGarage({ vehicleId }: { vehicleId: string | null })
               </div>
               {status.model.angelEyes && <button type="button" aria-pressed={angelEyesOn}
                 onClick={() => setAngelEyesOn(on => !on)}>Angel eyes</button>}
-              <button ref={photoButton} type="button" onClick={() => setPhotoMode(true)}>Photo mode</button>
+              <button ref={photoButton} type="button" aria-label="Photo mode" onClick={() => setPhotoMode(true)}>Photo</button>
             </div>
-            {(status.model.paintMaterials.length > 0 || status.model.wheelMaterials.length > 0 || status.model.exhaustMaterials.length > 0) && (
-              <div className="garage-finish-controls">
-                {status.model.paintMaterials.length > 0 && (
-                  <FinishSwatches label="Paint" ariaLabel="Body paint" options={paints} selected={paint} onSelect={setPaint} />
-                )}
-                {status.model.wheelMaterials.length > 0 && (
-                  <FinishSwatches label="Wheels" ariaLabel="Wheel finish" options={wheelFinishes} selected={wheels} onSelect={setWheels} />
-                )}
-                {status.model.exhaustMaterials.length > 0 && (
-                  <FinishSwatches label="Exhaust" ariaLabel="Exhaust tip finish" options={exhaustFinishes} selected={exhaust} onSelect={setExhaust} />
-                )}
-              </div>
-            )}
-          </div>
-        )}
+          )}
+        </header>
         <section className={photoMode ? "garage-viewport garage-viewport--photo" : "garage-viewport"}
           aria-label={photoMode ? "Vehicle photo mode" : "Vehicle preview"} onDragOver={vehicleId ? undefined : event => event.preventDefault()}
           onDrop={vehicleId ? undefined : event => {
@@ -274,7 +249,13 @@ export default function LocalGarage({ vehicleId }: { vehicleId: string | null })
           {status.kind === "empty" && (
             <div className="garage-message"><strong>Drop a GLB here</strong><span>Geometry and textures must be inside the file.</span></div>
           )}
-          {status.kind === "loading" && <p className="garage-message" role="status">Opening {status.name}…</p>}
+          {status.kind === "loading" && (
+            <div className="garage-loading">
+              {(status.poster || preview?.garage?.posterUrl) && <img src={status.poster ?? preview?.garage?.posterUrl ?? undefined} alt=""
+                onError={event => { event.currentTarget.hidden = true; }} />}
+              <p role="status">Opening {status.name}…</p>
+            </div>
+          )}
           {status.kind === "failed" && <GarageFallback poster={status.poster} reason={status.message} />}
           {status.kind === "ready" && (supportsWebGL ? (
             <ViewerBoundary fallback={<GarageFallback poster={status.poster} reason="The interactive preview could not start." />}>
@@ -285,18 +266,36 @@ export default function LocalGarage({ vehicleId }: { vehicleId: string | null })
           {photoMode && <button ref={exitPhotoButton} type="button" className="garage-exit-photo"
             onClick={() => setPhotoMode(false)}>Exit photo mode</button>}
         </section>
-        <div className="garage-footer" inert={photoMode}>
-          {status.kind === "ready" ? (
-            <>
-              <p role="status">{supportsWebGL ? "Drag to orbit · Scroll or pinch to zoom" : "Rendering preview"}</p>
-              <div className="garage-actions">
-                {supportsWebGL && <button type="button" onClick={() => frame("overview")}>Reset camera</button>}
-                {!vehicleId && <button type="button" onClick={clear}>Clear model</button>}
+        {canInspect && (
+          <div className="garage-camera-bar" inert={photoMode}>
+            {status.frontAxis && (
+              <div className="garage-views" role="group" aria-label="Camera views">
+                {views.map(option => (
+                  <button key={option.id} type="button" aria-pressed={view === option.id} onClick={() => frame(option.id)}>{option.label}</button>
+                ))}
               </div>
-            </>
-          ) : !vehicleId && <p>Files stay on your device.</p>}
+            )}
+            <div className="garage-camera-actions">
+              <span>Drag to orbit · Scroll or pinch to zoom</span>
+              <button type="button" onClick={() => frame("overview")}>Reset camera</button>
+              {!vehicleId && <button type="button" onClick={clear}>Clear model</button>}
+            </div>
+          </div>
+        )}
+      </div>
+      {canInspect && (status.model.paintMaterials.length > 0 || status.model.wheelMaterials.length > 0 || status.model.exhaustMaterials.length > 0) && (
+        <div className="garage-finish-controls" inert={photoMode}>
+          {status.model.paintMaterials.length > 0 && (
+            <FinishSwatches label="Paint" ariaLabel="Body paint" options={paints} selected={paint} onSelect={setPaint} />
+          )}
+          {status.model.wheelMaterials.length > 0 && (
+            <FinishSwatches label="Wheels" ariaLabel="Wheel finish" options={wheelFinishes} selected={wheels} onSelect={setWheels} />
+          )}
+          {status.model.exhaustMaterials.length > 0 && (
+            <FinishSwatches label="Exhaust" ariaLabel="Exhaust tip finish" options={exhaustFinishes} selected={exhaust} onSelect={setExhaust} />
+          )}
         </div>
-      </main>
-    </>
+      )}
+    </section>
   );
 }
