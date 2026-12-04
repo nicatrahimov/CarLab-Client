@@ -1,5 +1,5 @@
 import react from "@vitejs/plugin-react";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { basename, extname, isAbsolute } from "node:path";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 
@@ -39,18 +39,23 @@ function localDemoFiles(demo: Record<string, string | undefined>): Plugin {
           return;
         }
         try {
-          const bytes = await readFile(source.path);
+          const file = await stat(source.path);
+          if (!file.isFile()) {
+            response.writeHead(404).end();
+            return;
+          }
+          const bytes = request.method === "HEAD" ? undefined : await readFile(source.path);
           const isModel = source.extension === ".glb";
           response.writeHead(200, {
             "Content-Type": source.type,
-            "Content-Length": bytes.length,
+            "Content-Length": bytes?.length ?? file.size,
             "Cache-Control": "no-store",
             "Cross-Origin-Resource-Policy": "same-origin",
             "X-CarLab-File-Name": encodeURIComponent(basename(source.path)),
             "X-CarLab-Has-Poster": isModel && poster ? "1" : "0",
             ...(isModel ? modelHeaders : {})
           });
-          response.end(request.method === "HEAD" ? undefined : bytes);
+          response.end(bytes);
         } catch {
           response.writeHead(404).end();
         }
