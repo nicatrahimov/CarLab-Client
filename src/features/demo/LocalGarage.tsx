@@ -1,7 +1,10 @@
-import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { loadVehicle, type Vehicle } from "../catalog/catalog";
 import { GarageScene, type GarageLighting } from "./GarageScene";
-import { defaultAppearance, garageBuildKey, readBuildAppearance, type GarageAppearance, type GarageBuild, type GarageBuildTarget } from "./garageBuild";
+import {
+  defaultAppearance, garageBuildKey, hasCustomAppearance, readBuildAppearance,
+  type GarageAppearance, type GarageBuildAction, type GarageBuildHistory, type GarageBuildTarget
+} from "./garageBuild";
 import { readFrontAxis, type FrontAxis, type GarageView, type MaterialFinish } from "./garageControls";
 import { readLocalModel, type VehicleModelOptions, type LocalModel } from "./localModel";
 import "./garage.css";
@@ -102,8 +105,8 @@ class ViewerBoundary extends Component<{ children: ReactNode; fallback: ReactNod
 
 export default function LocalGarage({ vehicleId, preview, photoMode, setPhotoMode, builds, onLoadBuild, onBuildChange, buildStorageFailed }: {
   vehicleId: string | null; preview?: Vehicle; photoMode: boolean; setPhotoMode: (enabled: boolean) => void;
-  builds: ReadonlyMap<string, GarageBuild>; onLoadBuild: (target: GarageBuildTarget) => Promise<void>;
-  onBuildChange: (target: GarageBuildTarget, change: Partial<GarageAppearance>) => void; buildStorageFailed: boolean;
+  builds: ReadonlyMap<string, GarageBuildHistory>; onLoadBuild: (target: GarageBuildTarget) => Promise<void>;
+  onBuildChange: (target: GarageBuildTarget, action: GarageBuildAction) => void; buildStorageFailed: boolean;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const photoButton = useRef<HTMLButtonElement>(null);
@@ -209,18 +212,29 @@ export default function LocalGarage({ vehicleId, preview, photoMode, setPhotoMod
   const canInspect = status.kind === "ready" && supportsWebGL;
   const title = status.kind === "ready" ? status.name.replace(/\.glb$/i, "") : preview?.displayName ?? (vehicleId ? "3D garage" : "Local GLB");
   const buildTarget = status.kind === "ready" ? status.buildTarget : undefined;
-  const appearance = buildTarget ? readBuildAppearance(builds.get(garageBuildKey(buildTarget)), buildTarget) : localAppearance;
+  const history = buildTarget ? builds.get(garageBuildKey(buildTarget)) : undefined;
+  const appearance = buildTarget ? readBuildAppearance(history?.current, buildTarget) : localAppearance;
   const paint = paints.find(option => option.id === appearance.paintId) ?? paints[0];
   const wheels = wheelFinishes.find(option => option.id === appearance.wheelFinishId) ?? wheelFinishes[0];
   const exhaust = exhaustFinishes.find(option => option.id === appearance.exhaustFinishId) ?? exhaustFinishes[0];
 
   function changeAppearance(change: Partial<GarageAppearance>) {
-    if (buildTarget) onBuildChange(buildTarget, change);
+    if (buildTarget) onBuildChange(buildTarget, { type: "change", change });
     else setLocalAppearance(current => ({ ...current, ...change }));
   }
 
+  function handleHistoryKeys(event: ReactKeyboardEvent<HTMLElement>) {
+    if (!canInspect || !buildTarget || photoMode || event.defaultPrevented || event.altKey || event.nativeEvent.isComposing ||
+      (!event.ctrlKey && !event.metaKey) || (event.target instanceof HTMLElement && event.target.closest("input, textarea, [contenteditable]"))) return;
+    const key = event.key.toLowerCase();
+    const redo = (key === "z" && event.shiftKey) || (key === "y" && event.ctrlKey && !event.metaKey && !event.shiftKey);
+    if (!redo && key !== "z") return;
+    event.preventDefault();
+    onBuildChange(buildTarget, { type: redo ? "redo" : "undo" });
+  }
+
   return (
-    <section className="garage" aria-labelledby="garage-title">
+    <section className="garage" aria-labelledby="garage-title" onKeyDown={handleHistoryKeys}>
       <div className="garage-deck">
         <header className="garage-heading" inert={photoMode}>
           <h1 id="garage-title">{title}</h1>
@@ -284,8 +298,18 @@ export default function LocalGarage({ vehicleId, preview, photoMode, setPhotoMod
               </div>
             )}
             <div className="garage-camera-actions">
-              <span>Drag to orbit · Scroll or pinch to zoom</span>
+              {!buildTarget && <span>Drag to orbit · Scroll or pinch to zoom</span>}
               <button type="button" onClick={() => frame("overview")}>Reset camera</button>
+              {buildTarget && (
+                <div className="garage-history" role="group" aria-label="Appearance history">
+                  <button type="button" aria-keyshortcuts="Control+Z Meta+Z" disabled={!history?.past.length}
+                    onClick={() => onBuildChange(buildTarget, { type: "undo" })}>Undo</button>
+                  <button type="button" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" disabled={!history?.future.length}
+                    onClick={() => onBuildChange(buildTarget, { type: "redo" })}>Redo</button>
+                  <button type="button" aria-label="Reset appearance" disabled={!hasCustomAppearance(appearance)}
+                    onClick={() => onBuildChange(buildTarget, { type: "reset" })}>Reset look</button>
+                </div>
+              )}
               {!vehicleId && <button type="button" onClick={clear}>Clear model</button>}
             </div>
           </div>

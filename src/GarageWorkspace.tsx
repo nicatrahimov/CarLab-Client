@@ -1,7 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { VehicleLibrary, type LibraryState } from "./features/catalog/VehicleLibrary";
 import { loadVehicles } from "./features/catalog/catalog";
-import { garageBuildKey, updateGarageBuild, type GarageAppearance, type GarageBuild, type GarageBuildTarget } from "./features/demo/garageBuild";
+import { applyGarageBuildAction, garageBuildKey, type GarageBuildAction, type GarageBuildHistory, type GarageBuildTarget } from "./features/demo/garageBuild";
 import { loadGarageBuild, saveGarageBuild } from "./features/demo/garageBuildStorage";
 
 const Garage = lazy(() => import("./features/demo/LocalGarage"));
@@ -22,7 +22,8 @@ export function GarageWorkspace() {
   const [catalog, setCatalog] = useState<LibraryState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [photoMode, setPhotoMode] = useState(false);
-  const [builds, setBuilds] = useState(() => new Map<string, GarageBuild>());
+  const buildHistory = useRef(new Map<string, GarageBuildHistory>());
+  const [builds, setBuilds] = useState(buildHistory.current);
   const [buildStorageFailed, setBuildStorageFailed] = useState(false);
 
   useEffect(() => {
@@ -59,22 +60,29 @@ export function GarageWorkspace() {
     setAttempt(value => value + 1);
   }
 
+  const publishBuild = useCallback((key: string, history: GarageBuildHistory) => {
+    buildHistory.current = new Map(buildHistory.current).set(key, history);
+    setBuilds(buildHistory.current);
+  }, []);
+
   const restoreBuild = useCallback(async (target: GarageBuildTarget) => {
     try {
       const saved = await loadGarageBuild(target);
       if (saved) {
         const key = garageBuildKey(target);
-        setBuilds(current => current.has(key) ? current : new Map(current).set(key, saved));
+        if (!buildHistory.current.has(key)) publishBuild(key, { current: saved, past: [], future: [] });
       }
     } catch {
       setBuildStorageFailed(true);
     }
-  }, []);
+  }, [publishBuild]);
 
-  function updateBuild(target: GarageBuildTarget, change: Partial<GarageAppearance>) {
+  function updateBuild(target: GarageBuildTarget, action: GarageBuildAction) {
     const key = garageBuildKey(target);
-    setBuilds(current => new Map(current).set(key, updateGarageBuild(current.get(key), target, change)));
-    void saveGarageBuild(target, change).catch(() => setBuildStorageFailed(true));
+    const next = applyGarageBuildAction(buildHistory.current.get(key), target, action);
+    if (!next) return;
+    publishBuild(key, next.history);
+    void saveGarageBuild(target, next.change).catch(() => setBuildStorageFailed(true));
   }
 
   const vehicles = catalog.status === "ready" ? catalog.vehicles : [];

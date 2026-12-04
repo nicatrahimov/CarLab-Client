@@ -19,6 +19,8 @@ Set the vehicle's front axis, glTF material names and supported node mappings in
 
 The garage automatically saves each registered vehicle's paint, wheel finish, exhaust finish and angel-eye setting in this browser's IndexedDB. Drafts are restored after switching vehicles or reopening the page. Each draft references its exact vehicle and base asset versions. A new version starts with the default appearance, and a damaged draft falls back to defaults.
 
+**Undo** and **Redo** track up to 50 appearance edits per registered vehicle while the workspace is open. **Reset look** restores the garage's appearance defaults as one reversible edit. The current appearance is saved after each of these actions.
+
 In development, open **Local GLB** to select or drop a self-contained GLB in the same workspace. Set `VITE_CARLAB_DEFAULT_VEHICLE` to a registered ID in `.env.local` to prefer that vehicle on the home page and use `/?demo` as its shortcut. With no default, `/?demo` opens the local picker.
 
 Switch between **Day** and **Night** to inspect the same paint under different studio lighting. **Photo mode** expands the scene to fill the browser window and keeps the current camera angle, zoom and finish. Select **Exit photo mode** or press `Escape` to return. When the 3D viewport has focus, use the arrow keys to orbit and `+` or `-` to zoom.

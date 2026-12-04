@@ -5,17 +5,19 @@
 .garage-heading, .garage-camera-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
 .garage-heading { min-height: 51px; padding: 7px 12px; }
 .garage-heading h1 { margin: 0; font-size: clamp(1.4rem, 2.9vw, 2.08rem); line-height: 1.12; font-weight: 730; letter-spacing: -.045em; overflow-wrap: anywhere; }
-.garage-views, .garage-studio, .garage-lighting, .garage-camera-actions, .garage-finish-options { display: flex; align-items: center; flex-wrap: wrap; }
+.garage-views, .garage-studio, .garage-lighting, .garage-camera-actions, .garage-history, .garage-finish-options { display: flex; align-items: center; flex-wrap: wrap; }
 .garage-studio, .garage-camera-actions { gap: 5px; }
 .garage-lighting { padding: 2px; gap: 1px; border-radius: 7px; background: #101317; border: 1px solid var(--line); }
 .garage button { min-height: 32px; padding: 0 .68rem; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #c2c9d1; font-size: .8rem; font-weight: 650; white-space: nowrap; }
-.garage button:hover { background: #293039; color: #fff; }
+.garage button:not(:disabled):hover { background: #293039; color: #fff; }
+.garage button:disabled { color: #7f8791; cursor: default; }
 .garage-heading button, .garage-camera-actions button { border-color: var(--line); }
 .garage-lighting button { min-height: 28px; padding-inline: .57rem; border-color: transparent; }
 .garage-views button[aria-pressed="true"], .garage-studio button[aria-pressed="true"] { border-color: #485341; background: #2b3528; color: var(--accent); }
 .garage-views { gap: 3px; }
 .garage-camera-bar { padding: 5px 8px; border-top: 1px solid var(--line); }
 .garage-camera-actions { margin-inline-start: auto; }
+.garage-history { gap: 3px; padding-inline-start: 5px; border-inline-start: 1px solid var(--line); }
 .garage-camera-actions > span { margin-inline: 4px; color: var(--muted); font-size: .74rem; }
 
 .garage-viewport { position: relative; height: clamp(320px, calc(100dvh - 246px), 735px); overflow: hidden; background: #1d2227; }
