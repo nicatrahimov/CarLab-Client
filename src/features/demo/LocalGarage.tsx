@@ -1,11 +1,22 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { GarageScene } from "./GarageScene";
+import { readFrontAxis, type FrontAxis, type GarageView } from "./garageControls";
 import { readLocalModel, type LocalModel } from "./localModel";
 import "./garage.css";
 
-type Selection = { file: File; poster?: string };
+type Selection = { file: File; poster?: string; paintMaterial?: string; frontAxis?: FrontAxis };
 type Status = { kind: "empty" } | { kind: "loading"; name: string } | { kind: "failed"; message: string; poster?: string } |
-  { kind: "ready"; name: string; model: LocalModel; poster?: string };
+  { kind: "ready"; name: string; model: LocalModel; poster?: string; frontAxis?: FrontAxis };
+
+const views: { id: GarageView; label: string }[] = [
+  { id: "overview", label: "Overview" }, { id: "front", label: "Front" },
+  { id: "side", label: "Side" }, { id: "rear", label: "Rear" }
+];
+const paints = [
+  { name: "Original", color: null }, { name: "Graphite", color: "#3d444b" },
+  { name: "Steel Blue", color: "#3563a2" }, { name: "Crimson", color: "#b52d3e" },
+  { name: "Sage", color: "#667957" }
+];
 
 const hasDefaultFile = import.meta.env.VITE_CARLAB_DEMO_DEFAULT === "true";
 const webgl = document.createElement("canvas").getContext("webgl2");
@@ -36,6 +47,8 @@ export default function LocalGarage() {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [status, setStatus] = useState<Status>(hasDefaultFile ? { kind: "loading", name: "the demo model" } : { kind: "empty" });
   const [resetCamera, setResetCamera] = useState(0);
+  const [view, setView] = useState<GarageView>("overview");
+  const [paint, setPaint] = useState(paints[0]);
 
   useEffect(() => {
     if (!hasDefaultFile) return;
@@ -46,9 +59,11 @@ export default function LocalGarage() {
       const name = decodeURIComponent(response.headers.get("X-CarLab-File-Name") ?? "demo.glb");
       const file = new File([await response.blob()], name, { type: "model/gltf-binary" });
       const poster = response.headers.get("X-CarLab-Has-Poster") === "1" ? "/__carlab_demo/poster" : undefined;
+      const paintMaterial = decodeURIComponent(response.headers.get("X-CarLab-Paint-Material") ?? "") || undefined;
+      const frontAxis = readFrontAxis(decodeURIComponent(response.headers.get("X-CarLab-Front-Axis") ?? ""));
       if (controller.signal.aborted || userSelectedFile.current) return;
       setStatus({ kind: "loading", name });
-      setSelection({ file, poster });
+      setSelection({ file, poster, paintMaterial, frontAxis });
     }
     openDefault().catch((error: unknown) => {
       if (!controller.signal.aborted && !userSelectedFile.current) {
@@ -60,16 +75,16 @@ export default function LocalGarage() {
 
   useEffect(() => {
     if (!selection) return;
-    const { file, poster } = selection;
+    const { file, poster, paintMaterial, frontAxis } = selection;
     let active = true;
     let loaded: LocalModel | undefined;
-    readLocalModel(file).then(model => {
+    readLocalModel(file, paintMaterial).then(model => {
       if (!active) {
         model.dispose();
         return;
       }
       loaded = model;
-      setStatus({ kind: "ready", name: file.name, model, poster });
+      setStatus({ kind: "ready", name: file.name, model, poster, frontAxis });
     }, error => {
       if (!active) return;
       const message = error instanceof Error ? error.message : "The selected model could not be opened.";
@@ -84,7 +99,14 @@ export default function LocalGarage() {
   function open(selected: File) {
     userSelectedFile.current = true;
     setStatus({ kind: "loading", name: selected.name });
+    setView("overview");
+    setPaint(paints[0]);
     setSelection({ file: selected });
+  }
+
+  function frame(next: GarageView) {
+    setView(next);
+    setResetCamera(count => count + 1);
   }
 
   function clear() {
@@ -113,6 +135,28 @@ export default function LocalGarage() {
               if (selected) open(selected);
             }} />
         </section>
+        {status.kind === "ready" && supportsWebGL && (status.frontAxis || status.model.paintMaterials.length > 0) && (
+          <div className="garage-controls">
+            {status.frontAxis && (
+              <div className="garage-views" role="group" aria-label="Camera views">
+                {views.map(option => (
+                  <button key={option.id} type="button" onClick={() => frame(option.id)}>{option.label}</button>
+                ))}
+              </div>
+            )}
+            {status.model.paintMaterials.length > 0 && (
+              <div className="garage-paint" role="group" aria-label="Body paint">
+                <span className="garage-paint-label" aria-live="polite">Paint · {paint.name}</span>
+                {paints.map(option => (
+                  <button key={option.name} type="button" className="garage-swatch" aria-label={`${option.name} paint`}
+                    title={option.name} aria-pressed={paint.name === option.name} onClick={() => setPaint(option)}>
+                    <span aria-hidden="true" style={{ backgroundColor: option.color ?? "#eeeeec" }} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <section className="garage-viewport" aria-label="Vehicle preview" onDragOver={event => event.preventDefault()}
           onDrop={event => {
             event.preventDefault();
@@ -127,7 +171,7 @@ export default function LocalGarage() {
             <p className="garage-message" role="alert">{status.message}</p>)}
           {status.kind === "ready" && (supportsWebGL ? (
             <ViewerBoundary fallback={<GarageFallback poster={status.poster} />}>
-              <GarageScene model={status.model} reset={resetCamera} />
+              <GarageScene model={status.model} reset={resetCamera} frontAxis={status.frontAxis} view={view} paint={paint.color} />
             </ViewerBoundary>
           ) : <GarageFallback poster={status.poster} />)}
         </section>
@@ -136,7 +180,7 @@ export default function LocalGarage() {
             <>
               <p role="status">{supportsWebGL ? "Drag to orbit · Scroll or pinch to zoom" : "Rendering preview"}</p>
               <div className="garage-actions">
-                {supportsWebGL && <button type="button" onClick={() => setResetCamera(count => count + 1)}>Reset camera</button>}
+                {supportsWebGL && <button type="button" onClick={() => frame("overview")}>Reset camera</button>}
                 <button type="button" onClick={clear}>Clear model</button>
               </div>
             </>

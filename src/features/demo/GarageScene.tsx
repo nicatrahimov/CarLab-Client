@@ -1,9 +1,10 @@
 import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect } from "react";
-import { PMREMGenerator, PerspectiveCamera, Vector3 } from "three";
+import { PMREMGenerator, PerspectiveCamera } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import type { LocalModel } from "./localModel";
+import { applyPaint, cameraDirection, type FrontAxis, type GarageView } from "./garageControls";
 
 function StudioEnvironment() {
   const { gl, scene, invalidate } = useThree();
@@ -24,7 +25,7 @@ function StudioEnvironment() {
   return null;
 }
 
-function CameraControls({ height, reset }: { height: number; reset: number }) {
+function CameraControls({ height, reset, frontAxis, view }: { height: number; reset: number; frontAxis?: FrontAxis; view: GarageView }) {
   const { camera, gl, invalidate, size } = useThree();
   useLayoutEffect(() => {
     const controls = new OrbitControls(camera, gl.domElement);
@@ -34,7 +35,7 @@ function CameraControls({ height, reset }: { height: number; reset: number }) {
     controls.maxPolarAngle = Math.PI * .49;
     controls.target.set(0, height / 2, 0);
     const distance = Math.max(4.8, 8.9 * size.height / size.width, height * 1.9);
-    camera.position.copy(new Vector3(1, .36, 1.15).normalize().multiplyScalar(distance).add(controls.target));
+    camera.position.copy(cameraDirection(frontAxis, view).multiplyScalar(distance).add(controls.target));
     if (camera instanceof PerspectiveCamera) camera.updateProjectionMatrix();
     controls.update();
     const refresh = () => invalidate();
@@ -44,16 +45,28 @@ function CameraControls({ height, reset }: { height: number; reset: number }) {
       controls.removeEventListener("change", refresh);
       controls.dispose();
     };
-  }, [camera, gl, height, invalidate, reset, size.height, size.width]);
+  }, [camera, gl, height, invalidate, reset, frontAxis, view, size.height, size.width]);
   return null;
 }
 
-export function GarageScene({ model, reset }: { model: LocalModel; reset: number }) {
+function Finish({ model, paint }: { model: LocalModel; paint: string | null }) {
+  const { invalidate } = useThree();
+  useLayoutEffect(() => {
+    applyPaint(model.paintMaterials, paint);
+    invalidate();
+  }, [model, paint, invalidate]);
+  return null;
+}
+
+export function GarageScene({ model, reset, frontAxis, view, paint }: {
+  model: LocalModel; reset: number; frontAxis?: FrontAxis; view: GarageView; paint: string | null;
+}) {
   return (
     <Canvas shadows dpr={[1, 1.6]} frameloop="demand" camera={{ fov: 39, near: .05, far: 120 }}>
       <color attach="background" args={["#202828"]} />
       <fog attach="fog" args={["#202828", 14, 42]} />
       <StudioEnvironment />
+      <Finish model={model} paint={paint} />
       <hemisphereLight args={["#f1f7ff", "#42453d", .9]} />
       <directionalLight color="#eff6ff" intensity={2.35} position={[4, 8, 5]} castShadow
         shadow-mapSize={[1024, 1024]} shadow-camera-left={-5} shadow-camera-right={5}
@@ -66,7 +79,7 @@ export function GarageScene({ model, reset }: { model: LocalModel; reset: number
       <group scale={model.scale}>
         <group position={model.offset}><primitive object={model.scene} /></group>
       </group>
-      <CameraControls height={model.height} reset={reset} />
+      <CameraControls height={model.height} reset={reset} frontAxis={frontAxis} view={view} />
     </Canvas>
   );
 }

@@ -3,6 +3,16 @@
 .garage-heading h1 { margin-bottom: .35rem; }
 .garage-heading p, .garage-footer p { margin: 0; }
 .garage-heading button { flex: none; }
+.garage-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: .65rem; }
+.garage-views, .garage-paint { display: flex; flex-wrap: wrap; align-items: center; }
+.garage-views { gap: .3rem; }
+.garage-views button { padding: .35rem .75rem; background: #1d2520; color: #f3f4ef; border: 1px solid #445347; font-size: .875rem; }
+.garage-views button:hover { background: #303d34; }
+.garage-paint-label { color: #d5ded3; margin-inline: .25rem .65rem; font-size: .85rem; }
+.garage-swatch { display: grid; width: 44px; min-width: 44px; place-content: center; padding: 0; border-radius: 50%; background: transparent; }
+.garage-swatch span { display: block; width: 25px; height: 25px; border: 1px solid #adb7ac; border-radius: 50%; }
+.garage-swatch[aria-pressed="true"] span { outline: 2px solid var(--accent); outline-offset: 3px; }
+.garage-swatch:focus-visible { outline-offset: 0; }
 .garage-viewport {
   position: relative;
   height: clamp(280px, 55vw, 570px);

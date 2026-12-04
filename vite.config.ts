@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import { basename, extname, isAbsolute } from "node:path";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 
-function localDemoFiles(model: string | undefined, poster: string | undefined): Plugin {
+function localDemoFiles(demo: Record<string, string | undefined>): Plugin {
+  const { CARLAB_DEMO_GLB: model, CARLAB_DEMO_POSTER: poster } = demo;
   const files = new Map([
     ["/__carlab_demo/model", { path: model, extension: ".glb", type: "model/gltf-binary" }],
     ["/__carlab_demo/poster", { path: poster, extension: ".png", type: "image/png" }]
@@ -31,13 +32,16 @@ function localDemoFiles(model: string | undefined, poster: string | undefined): 
         }
         try {
           const bytes = await readFile(source.path);
+          const isModel = source.extension === ".glb";
           response.writeHead(200, {
             "Content-Type": source.type,
             "Content-Length": bytes.length,
             "Cache-Control": "no-store",
             "Cross-Origin-Resource-Policy": "same-origin",
             "X-CarLab-File-Name": encodeURIComponent(basename(source.path)),
-            "X-CarLab-Has-Poster": source.extension === ".glb" && poster ? "1" : "0"
+            "X-CarLab-Has-Poster": isModel && poster ? "1" : "0",
+            ...(isModel && demo.CARLAB_DEMO_PAINT_MATERIAL ? { "X-CarLab-Paint-Material": encodeURIComponent(demo.CARLAB_DEMO_PAINT_MATERIAL) } : {}),
+            ...(isModel && demo.CARLAB_DEMO_FRONT_AXIS ? { "X-CarLab-Front-Axis": encodeURIComponent(demo.CARLAB_DEMO_FRONT_AXIS) } : {})
           });
           response.end(request.method === "HEAD" ? undefined : bytes);
         } catch {
@@ -51,7 +55,7 @@ function localDemoFiles(model: string | undefined, poster: string | undefined): 
 export default defineConfig(({ mode }) => {
   const demo = loadEnv(mode, process.cwd(), "CARLAB_DEMO_");
   return {
-    plugins: [react(), localDemoFiles(demo.CARLAB_DEMO_GLB, demo.CARLAB_DEMO_POSTER)],
+    plugins: [react(), localDemoFiles(demo)],
     server: {
       host: "127.0.0.1",
       port: 5173,

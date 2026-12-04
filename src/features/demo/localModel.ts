@@ -5,16 +5,18 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import dracoWasmUrl from "three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?url";
 import dracoWrapperUrl from "three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js?url";
 import { validateGlb } from "./glbFile";
+import { findPaintMaterials, type PaintMaterial } from "./garageControls";
 
 export type LocalModel = {
   scene: Object3D;
   offset: [number, number, number];
   scale: number;
   height: number;
+  paintMaterials: PaintMaterial[];
   dispose: () => void;
 };
 
-export async function readLocalModel(file: File): Promise<LocalModel> {
+export async function readLocalModel(file: File, paintMaterial?: string): Promise<LocalModel> {
   const bytes = await file.arrayBuffer();
   validateGlb(bytes);
   const manager = new LoadingManager().setURLModifier(url => {
@@ -68,7 +70,8 @@ export async function readLocalModel(file: File): Promise<LocalModel> {
     }
     const center = bounds.getCenter(new Vector3());
     const scale = 4.6 / largest;
-    return { scene: gltf.scene, offset: [-center.x, -bounds.min.y, -center.z], scale, height: size.y * scale, dispose };
+    const paintMaterials = findPaintMaterials(materials, paintMaterial);
+    return { scene: gltf.scene, offset: [-center.x, -bounds.min.y, -center.z], scale, height: size.y * scale, paintMaterials, dispose };
   } finally {
     draco.dispose();
   }
