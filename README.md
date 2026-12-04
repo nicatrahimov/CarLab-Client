@@ -1,6 +1,6 @@
 # CarLab Client
 
-CarLab combines the vehicle library and 3D garage in one React, TypeScript and Vite workspace. The 3D viewer uses Three.js and React Three Fiber. Select a vehicle to open its registered model alongside the library.
+CarLab combines the vehicle library and 3D garage in one React, TypeScript and Vite workspace. The 3D viewer uses Three.js and React Three Fiber. Open **Vehicle library** in the header and search by make, model, or generation to switch the registered model in place.
 
 Use Node.js 22.12 or newer. Start CarLab-API on `127.0.0.1:5180`, then run:
 

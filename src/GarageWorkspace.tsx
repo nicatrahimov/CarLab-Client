@@ -63,12 +63,14 @@ export function GarageWorkspace() {
   return (
     <div className="workspace-shell">
       <header className="masthead" inert={photoMode}>
-        <a className="brand" href="/" onClick={navigate}><span className="mark" aria-hidden="true" />CarLab</a>
+        <div className="masthead-main">
+          <a className="brand" href="/" onClick={navigate}><span className="mark" aria-hidden="true" />CarLab</a>
+          <VehicleLibrary state={catalog} currentId={vehicleId} onNavigate={navigate} onRetry={retry} />
+        </div>
         {import.meta.env.DEV && <a className="masthead-link" href="/?local" onClick={navigate}
           aria-current={route.local ? "page" : undefined}>Local GLB</a>}
       </header>
       <main className="workspace" aria-label="CarLab garage">
-        <VehicleLibrary state={catalog} currentId={vehicleId} onNavigate={navigate} onRetry={retry} inert={photoMode} />
         {vehicleId || route.local ? (
           <Suspense fallback={<div className="workspace-empty" role="status">Opening the garage…</div>}>
             <Garage key={vehicleId ?? "local"} vehicleId={vehicleId} preview={preview} photoMode={photoMode} setPhotoMode={setPhotoMode} />

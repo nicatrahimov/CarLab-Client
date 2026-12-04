@@ -23,6 +23,16 @@ export type VehicleGarage = {
   } | null;
 };
 
+export function searchVehicles(vehicles: Vehicle[], query: string): Vehicle[] {
+  const normalize = (value: string) => value.normalize("NFKD").toLowerCase().replace(/\p{M}/gu, "");
+  const tokens = normalize(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (!tokens.length) return vehicles;
+  return vehicles.filter(vehicle => {
+    const searchable = normalize(`${vehicle.displayName} ${vehicle.makeId} ${vehicle.seriesId} ${vehicle.generationCode}`);
+    return tokens.every(token => searchable.includes(token));
+  });
+}
+
 export async function loadVehicles(signal?: AbortSignal, request: typeof fetch = fetch): Promise<Vehicle[]> {
   const response = await request("/api/catalog/vehicles", { signal });
   if (!response.ok) throw new Error(`Vehicle library request failed (${response.status}).`);
