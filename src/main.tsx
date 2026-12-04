@@ -7,16 +7,17 @@ const root = document.getElementById("root");
 if (!root) throw new Error("CarLab application root is missing");
 
 const params = new URLSearchParams(window.location.search);
-const defaultDemo = import.meta.env.VITE_CARLAB_DEMO_DEFAULT === "true" && !params.has("library");
-const showDemo = import.meta.env.DEV && (params.has("demo") || defaultDemo);
-const LocalGarage = import.meta.env.DEV ? lazy(() => import("./features/demo/LocalGarage")) : null;
-if (showDemo) document.title = "CarLab | Local 3D Garage";
+const demo = import.meta.env.DEV && params.has("demo");
+const vehicleId = params.get("vehicle") || (demo ? import.meta.env.VITE_CARLAB_DEFAULT_VEHICLE || null : null);
+const showGarage = Boolean(vehicleId) || demo;
+const Garage = lazy(() => import("./features/demo/LocalGarage"));
+if (showGarage) document.title = vehicleId ? "CarLab | 3D Garage" : "CarLab | Local 3D Garage";
 
 createRoot(root).render(
   <StrictMode>
-    {showDemo && LocalGarage ? (
+    {showGarage ? (
       <Suspense fallback={<main><p role="status">Opening the garage…</p></main>}>
-        <LocalGarage />
+        <Garage vehicleId={vehicleId} />
       </Suspense>
     ) : <VehicleLibrary />}
   </StrictMode>

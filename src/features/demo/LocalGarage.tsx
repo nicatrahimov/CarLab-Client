@@ -1,10 +1,11 @@
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { loadVehicle } from "../catalog/catalog";
 import { GarageScene, type GarageLighting } from "./GarageScene";
-import { readAngelEyes, readFrontAxis, type FrontAxis, type GarageView, type MaterialFinish } from "./garageControls";
-import { readLocalModel, type DemoModelOptions, type LocalModel } from "./localModel";
+import { readFrontAxis, type FrontAxis, type GarageView, type MaterialFinish } from "./garageControls";
+import { readLocalModel, type VehicleModelOptions, type LocalModel } from "./localModel";
 import "./garage.css";
 
-type Selection = { file: File; poster?: string; frontAxis?: FrontAxis; options: DemoModelOptions };
+type Selection = { file: File; poster?: string; frontAxis?: FrontAxis; options: VehicleModelOptions };
 type Status = { kind: "empty" } | { kind: "loading"; name: string } | { kind: "failed"; message: string; poster?: string } |
   { kind: "ready"; name: string; model: LocalModel; poster?: string; frontAxis?: FrontAxis };
 type FinishOption = { name: string; swatch: string; finish: MaterialFinish | null };
@@ -58,7 +59,6 @@ const exhaustFinishes: FinishOption[] = [
   } }
 ];
 
-const hasDefaultFile = import.meta.env.VITE_CARLAB_DEMO_DEFAULT === "true";
 const webgl = document.createElement("canvas").getContext("webgl2");
 const supportsWebGL = webgl !== null;
 webgl?.getExtension("WEBGL_lose_context")?.loseContext();
@@ -81,13 +81,13 @@ function FinishSwatches({ label, ariaLabel, options, selected, onSelect }: {
   );
 }
 
-function GarageFallback({ poster }: { poster?: string }) {
+function GarageFallback({ poster, reason = "Interactive viewing requires WebGL2." }: { poster?: string; reason?: string }) {
   return poster ? (
     <figure className="garage-poster">
       <img src={poster} alt="Rendered preview of the selected vehicle" />
-      <figcaption>Static preview · Interactive viewing requires WebGL2</figcaption>
+      <figcaption>Static preview · {reason}</figcaption>
     </figure>
-  ) : <p className="garage-message" role="alert">3D preview requires WebGL2. Try a browser with hardware acceleration.</p>;
+  ) : <p className="garage-message" role="alert">{reason}</p>;
 }
 
 class ViewerBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
@@ -99,14 +99,13 @@ class ViewerBoundary extends Component<{ children: ReactNode; fallback: ReactNod
   }
 }
 
-export default function LocalGarage() {
+export default function LocalGarage({ vehicleId }: { vehicleId: string | null }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const photoButton = useRef<HTMLButtonElement>(null);
   const exitPhotoButton = useRef<HTMLButtonElement>(null);
   const restorePhotoFocus = useRef(false);
-  const userSelectedFile = useRef(false);
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [status, setStatus] = useState<Status>(hasDefaultFile ? { kind: "loading", name: "the demo model" } : { kind: "empty" });
+  const [status, setStatus] = useState<Status>(vehicleId ? { kind: "loading", name: "the vehicle" } : { kind: "empty" });
   const [resetCamera, setResetCamera] = useState(0);
   const [view, setView] = useState<GarageView>("overview");
   const [paint, setPaint] = useState(paints[0]);
@@ -132,32 +131,37 @@ export default function LocalGarage() {
   }, [photoMode]);
 
   useEffect(() => {
-    if (!hasDefaultFile) return;
+    if (!vehicleId) return;
+    const id = vehicleId;
     const controller = new AbortController();
-    async function openDefault() {
-      const response = await fetch("/__carlab_demo/model", { signal: controller.signal });
-      if (!response.ok) throw new Error("The configured demo file is unavailable. Select a local GLB to continue.");
-      const name = decodeURIComponent(response.headers.get("X-CarLab-File-Name") ?? "demo.glb");
-      const file = new File([await response.blob()], name, { type: "model/gltf-binary" });
-      const poster = response.headers.get("X-CarLab-Has-Poster") === "1" ? "/__carlab_demo/poster" : undefined;
-      const readHeader = (name: string) => decodeURIComponent(response.headers.get(name) ?? "");
-      const frontAxis = readFrontAxis(readHeader("X-CarLab-Front-Axis"));
-      const options: DemoModelOptions = {
-        paintMaterial: readHeader("X-CarLab-Paint-Material"), wheelMaterial: readHeader("X-CarLab-Wheel-Material"),
-        exhaustNode: readHeader("X-CarLab-Exhaust-Node"),
-        angelEyes: readAngelEyes(readHeader("X-CarLab-Angel-Eyes"))
+    let poster: string | undefined;
+    async function openVehicle() {
+      const vehicle = await loadVehicle(id, controller.signal);
+      if (!vehicle.garage) throw new Error("A 3D model is unavailable for this vehicle.");
+      const { displayName } = vehicle;
+      const { modelUrl, posterUrl, profile } = vehicle.garage;
+      poster = posterUrl ?? undefined;
+      if (controller.signal.aborted) return;
+      setStatus({ kind: "loading", name: displayName });
+      const response = await fetch(modelUrl, { signal: controller.signal });
+      if (!response.ok) throw new Error("The registered 3D model could not be loaded.");
+      const file = new File([await response.blob()], `${displayName}.glb`, { type: "model/gltf-binary" });
+      const options: VehicleModelOptions = {
+        paintMaterial: profile?.paintMaterial ?? undefined,
+        wheelMaterial: profile?.wheelMaterial ?? undefined,
+        exhaustNode: profile?.exhaustNode ?? undefined,
+        angelEyes: profile?.angelEyes ?? undefined
       };
-      if (controller.signal.aborted || userSelectedFile.current) return;
-      setStatus({ kind: "loading", name });
-      setSelection({ file, poster, options, frontAxis });
+      if (controller.signal.aborted) return;
+      setSelection({ file, poster, options, frontAxis: readFrontAxis(profile?.frontAxis ?? null) });
     }
-    openDefault().catch((error: unknown) => {
-      if (!controller.signal.aborted && !userSelectedFile.current) {
-        setStatus({ kind: "failed", message: error instanceof Error ? error.message : "The demo file could not be opened." });
+    openVehicle().catch((error: unknown) => {
+      if (!controller.signal.aborted) {
+        setStatus({ kind: "failed", message: error instanceof Error ? error.message : "The vehicle could not be opened.", poster });
       }
     });
     return () => controller.abort();
-  }, []);
+  }, [vehicleId]);
 
   useEffect(() => {
     if (!selection) return;
@@ -183,7 +187,6 @@ export default function LocalGarage() {
   }, [selection]);
 
   function open(selected: File) {
-    userSelectedFile.current = true;
     setPhotoMode(false);
     setStatus({ kind: "loading", name: selected.name });
     setView("overview");
@@ -200,7 +203,6 @@ export default function LocalGarage() {
   }
 
   function clear() {
-    userSelectedFile.current = true;
     setSelection(null);
     setStatus({ kind: "empty" });
   }
@@ -214,16 +216,18 @@ export default function LocalGarage() {
       <main className="garage">
         <section className="garage-heading" aria-labelledby="garage-title" inert={photoMode}>
           <div>
-            <h1 id="garage-title">{status.kind === "ready" ? status.name.replace(/\.glb$/i, "") : "Local 3D garage"}</h1>
-            <p>{status.kind === "ready" ? "Local vehicle preview" : "Open a vehicle GLB from your device."}</p>
+            <h1 id="garage-title">{status.kind === "ready" ? status.name.replace(/\.glb$/i, "") : vehicleId ? "3D garage" : "Local 3D garage"}</h1>
+            {!vehicleId && <p>{status.kind === "ready" ? "Local vehicle preview" : "Open a vehicle GLB from your device."}</p>}
           </div>
-          <button type="button" onClick={() => fileInput.current?.click()}>{selection ? "Replace GLB" : "Open GLB"}</button>
-          <input ref={fileInput} type="file" hidden accept=".glb,model/gltf-binary" aria-label="Vehicle GLB file"
-            onChange={event => {
-              const selected = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              if (selected) open(selected);
-            }} />
+          {!vehicleId && <>
+            <button type="button" onClick={() => fileInput.current?.click()}>{selection ? "Replace GLB" : "Open GLB"}</button>
+            <input ref={fileInput} type="file" hidden accept=".glb,model/gltf-binary" aria-label="Vehicle GLB file"
+              onChange={event => {
+                const selected = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (selected) open(selected);
+              }} />
+          </>}
         </section>
         {status.kind === "ready" && supportsWebGL && (
           <div className="garage-controls" inert={photoMode}>
@@ -261,8 +265,8 @@ export default function LocalGarage() {
           </div>
         )}
         <section className={photoMode ? "garage-viewport garage-viewport--photo" : "garage-viewport"}
-          aria-label={photoMode ? "Vehicle photo mode" : "Vehicle preview"} onDragOver={event => event.preventDefault()}
-          onDrop={event => {
+          aria-label={photoMode ? "Vehicle photo mode" : "Vehicle preview"} onDragOver={vehicleId ? undefined : event => event.preventDefault()}
+          onDrop={vehicleId ? undefined : event => {
             event.preventDefault();
             const selected = event.dataTransfer.files[0];
             if (selected) open(selected);
@@ -271,10 +275,9 @@ export default function LocalGarage() {
             <div className="garage-message"><strong>Drop a GLB here</strong><span>Geometry and textures must be inside the file.</span></div>
           )}
           {status.kind === "loading" && <p className="garage-message" role="status">Opening {status.name}…</p>}
-          {status.kind === "failed" && (status.poster ? <GarageFallback poster={status.poster} /> :
-            <p className="garage-message" role="alert">{status.message}</p>)}
+          {status.kind === "failed" && <GarageFallback poster={status.poster} reason={status.message} />}
           {status.kind === "ready" && (supportsWebGL ? (
-            <ViewerBoundary fallback={<GarageFallback poster={status.poster} />}>
+            <ViewerBoundary fallback={<GarageFallback poster={status.poster} reason="The interactive preview could not start." />}>
               <GarageScene model={status.model} reset={resetCamera} frontAxis={status.frontAxis} view={view}
                 paint={paint.finish} wheels={wheels.finish} exhaust={exhaust.finish} angelEyesOn={angelEyesOn} lighting={lighting} />
             </ViewerBoundary>
@@ -288,10 +291,10 @@ export default function LocalGarage() {
               <p role="status">{supportsWebGL ? "Drag to orbit · Scroll or pinch to zoom" : "Rendering preview"}</p>
               <div className="garage-actions">
                 {supportsWebGL && <button type="button" onClick={() => frame("overview")}>Reset camera</button>}
-                <button type="button" onClick={clear}>Clear model</button>
+                {!vehicleId && <button type="button" onClick={clear}>Clear model</button>}
               </div>
             </>
-          ) : <p>Files stay on your device.</p>}
+          ) : !vehicleId && <p>Files stay on your device.</p>}
         </div>
       </main>
     </>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BoxGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Texture } from "three";
-import { applyFinish, cameraDirection, captureFinishMaterials, findFinishMaterials, isolateMeshMaterials, readAngelEyes,
+import { applyFinish, cameraDirection, captureFinishMaterials, findFinishMaterials, isolateMeshMaterials,
   readFrontAxis, setAngelEyes } from "../src/features/demo/garageControls.ts";
 
 test("front, side and rear align to the configured vehicle orientation", () => {
@@ -58,11 +58,7 @@ test("wheel finishes restore stock independently of body paint and preserve tire
   assert.equal(body.color.getHexString(), "a11933");
 });
 
-test("angel eyes validate the asset face range and switch only the paired lamp nodes", () => {
-  assert.deepEqual(readAngelEyes("lit.smd|lit_1.smd|72|288"), { unlit: "lit.smd", lit: "lit_1.smd", start: 72, count: 288 });
-  for (const invalid of ["lit.smd|lit.smd|0|3", "a|b|2|3", "a|b|0|7", "a|b|0|0", "a|b|0|"]) {
-    assert.equal(readAngelEyes(invalid), undefined);
-  }
+test("angel eyes switch only the paired lamp nodes", () => {
   const unlit = new Object3D();
   const lit = new Object3D();
   const rearLamp = new Object3D();

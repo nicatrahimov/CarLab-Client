@@ -1,3 +1,5 @@
+import type { AngelEyesOption, FrontAxis } from "../demo/garageControls";
+
 export type Vehicle = {
   id: string;
   version: number;
@@ -6,9 +8,20 @@ export type Vehicle = {
   seriesId: string;
   generationCode: string;
   hasBaseAsset: boolean;
+  garage?: VehicleGarage | null;
 };
 
-export type LocalDemoVehicle = { displayName: string; hasPoster: boolean };
+export type VehicleGarage = {
+  modelUrl: string;
+  posterUrl: string | null;
+  profile: {
+    frontAxis: FrontAxis | null;
+    paintMaterial: string | null;
+    wheelMaterial: string | null;
+    exhaustNode: string | null;
+    angelEyes: AngelEyesOption | null;
+  } | null;
+};
 
 export async function loadVehicles(signal?: AbortSignal, request: typeof fetch = fetch): Promise<Vehicle[]> {
   const response = await request("/api/catalog/vehicles", { signal });
@@ -16,10 +29,9 @@ export async function loadVehicles(signal?: AbortSignal, request: typeof fetch =
   return await response.json() as Vehicle[];
 }
 
-export async function loadLocalDemoVehicle(signal?: AbortSignal, request: typeof fetch = fetch): Promise<LocalDemoVehicle | null> {
-  const response = await request("/__carlab_demo/model", { method: "HEAD", signal });
-  const fileName = response.headers.get("X-CarLab-File-Name");
-  if (!response.ok || !fileName) return null;
-  const displayName = decodeURIComponent(fileName).replace(/\.glb$/i, "").trim();
-  return displayName ? { displayName, hasPoster: response.headers.get("X-CarLab-Has-Poster") === "1" } : null;
+export async function loadVehicle(id: string, signal?: AbortSignal, request: typeof fetch = fetch): Promise<Vehicle> {
+  const response = await request(`/api/catalog/vehicles/${encodeURIComponent(id)}`, { signal });
+  if (response.status === 404) throw new Error("This vehicle is unavailable.");
+  if (!response.ok) throw new Error(`Vehicle catalog request failed (${response.status}).`);
+  return await response.json() as Vehicle;
 }

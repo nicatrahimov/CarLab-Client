@@ -8,7 +8,7 @@ import { validateGlb } from "./glbFile";
 import { captureFinishMaterials, findFinishMaterials, isolateMeshMaterials, type AngelEyes, type AngelEyesOption,
   type FinishMaterial } from "./garageControls";
 
-export type DemoModelOptions = {
+export type VehicleModelOptions = {
   paintMaterial?: string;
   wheelMaterial?: string;
   exhaustNode?: string;
@@ -27,7 +27,7 @@ export type LocalModel = {
   dispose: () => void;
 };
 
-export async function readLocalModel(file: File, options: DemoModelOptions): Promise<LocalModel> {
+export async function readLocalModel(file: File, options: VehicleModelOptions): Promise<LocalModel> {
   const bytes = await file.arrayBuffer();
   validateGlb(bytes);
   const manager = new LoadingManager().setURLModifier(url => {
@@ -108,7 +108,7 @@ function configureAngelEyes(option: AngelEyesOption | undefined, nodes: Map<stri
   if (!option) return;
   const unlit = nodes.get(option.unlit);
   const lit = nodes.get(option.lit);
-  if (!(unlit instanceof Mesh) || !(lit instanceof Mesh) || Array.isArray(unlit.material)) return;
+  if (!(unlit instanceof Mesh) || !(lit instanceof Mesh) || unlit === lit || Array.isArray(unlit.material)) return;
   const indexCount = lit.geometry.index?.count;
   const end = option.start + option.count;
   if (indexCount === undefined || end > indexCount || unlit.geometry.index?.count !== indexCount) return;

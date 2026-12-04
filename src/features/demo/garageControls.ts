@@ -11,16 +11,6 @@ export function setAngelEyes(eyes: AngelEyes | undefined, enabled: boolean): voi
   eyes.lit.visible = enabled;
 }
 
-export function readAngelEyes(value: string): AngelEyesOption | undefined {
-  const fields = value.split("|");
-  const [unlit, lit, startText, countText] = fields;
-  if (fields.length !== 4 || !unlit || !lit || unlit === lit || !/^\d+$/.test(startText) || !/^\d+$/.test(countText)) return;
-  const start = Number(startText);
-  const count = Number(countText);
-  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(count) || start % 3 !== 0 || count < 3 || count % 3 !== 0) return;
-  return { unlit, lit, start, count };
-}
-
 export function isolateMeshMaterials(root: Object3D | undefined): Set<Material> {
   const replacements = new Map<Material, Material>();
   const clone = (material: Material) => {
