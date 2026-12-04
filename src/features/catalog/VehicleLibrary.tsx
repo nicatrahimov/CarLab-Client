@@ -27,7 +27,10 @@ export function VehicleLibrary() {
 
   return (
     <>
-      <header className="masthead"><span className="mark" aria-hidden="true" />CarLab</header>
+      <header className="masthead">
+        <span className="mark" aria-hidden="true" />CarLab
+        {import.meta.env.DEV && <a className="masthead-link" href="/?demo">Local 3D garage</a>}
+      </header>
       <main>
         <section className="library" aria-labelledby="library-title">
           <h1 id="library-title">Vehicle library</h1>

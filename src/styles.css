@@ -9,6 +9,8 @@
 body { margin: 0; }
 .masthead, main { width: min(100% - 32px, 1120px); margin: auto; }
 .masthead { display: flex; gap: 12px; align-items: center; min-height: 76px; font-size: 1.4rem; font-weight: 750; }
+.masthead-link { margin-inline-start: auto; color: #d5ded3; font-size: .9rem; font-weight: 550; text-underline-offset: .25em; }
+.masthead-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .mark { width: 24px; height: 24px; background: var(--accent); clip-path: polygon(0 30%, 34% 0, 100% 0, 100% 33%, 48% 33%, 34% 48%, 34% 68%, 100% 68%, 100% 100%, 0 100%); }
 .library {
   min-height: 52vh;
