@@ -14,3 +14,5 @@ Open `http://127.0.0.1:5173`. Vite proxies the catalog route to the local API. R
 ## Local 3D garage
 
 Start the Vite dev server and open `http://127.0.0.1:5173/?demo`. Select or drop a self-contained glTF 2.0 `.glb` file. The garage frames the mesh automatically. Drag to orbit and scroll or pinch to zoom. Meshopt and Draco geometry use decoders bundled with Three.js. The file stays in browser memory and the garage works without the API. The production build omits the demo route.
+
+For a demo that loads a file automatically, set `VITE_CARLAB_DEMO_DEFAULT=true` and `CARLAB_DEMO_GLB` to an absolute `.glb` path in `.env.local`. Set `CARLAB_DEMO_POSTER` to an absolute PNG path to show a still of the same model when WebGL2 is unavailable. Restart Vite after changing these settings. With the demo enabled, the home page opens the model and `/?library` opens the registered catalog. The configured files are served only by the local Vite dev server.

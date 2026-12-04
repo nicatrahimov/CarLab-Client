@@ -6,7 +6,9 @@ import "./styles.css";
 const root = document.getElementById("root");
 if (!root) throw new Error("CarLab application root is missing");
 
-const showDemo = import.meta.env.DEV && new URLSearchParams(window.location.search).has("demo");
+const params = new URLSearchParams(window.location.search);
+const defaultDemo = import.meta.env.VITE_CARLAB_DEMO_DEFAULT === "true" && !params.has("library");
+const showDemo = import.meta.env.DEV && (params.has("demo") || defaultDemo);
 const LocalGarage = import.meta.env.DEV ? lazy(() => import("./features/demo/LocalGarage")) : null;
 if (showDemo) document.title = "CarLab | Local 3D Garage";
 

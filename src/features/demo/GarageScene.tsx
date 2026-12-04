@@ -33,7 +33,7 @@ function CameraControls({ height, reset }: { height: number; reset: number }) {
     controls.maxDistance = 27;
     controls.maxPolarAngle = Math.PI * .49;
     controls.target.set(0, height / 2, 0);
-    const distance = 8.8 / Math.min(1, size.width / size.height);
+    const distance = Math.max(4.8, 8.9 * size.height / size.width, height * 1.9);
     camera.position.copy(new Vector3(1, .36, 1.15).normalize().multiplyScalar(distance).add(controls.target));
     if (camera instanceof PerspectiveCamera) camera.updateProjectionMatrix();
     controls.update();
@@ -50,8 +50,7 @@ function CameraControls({ height, reset }: { height: number; reset: number }) {
 
 export function GarageScene({ model, reset }: { model: LocalModel; reset: number }) {
   return (
-    <Canvas shadows dpr={[1, 1.6]} frameloop="demand" camera={{ fov: 39, near: .05, far: 120 }}
-      fallback={<p role="alert">3D preview requires WebGL2. Try a browser with hardware acceleration.</p>}>
+    <Canvas shadows dpr={[1, 1.6]} frameloop="demand" camera={{ fov: 39, near: .05, far: 120 }}>
       <color attach="background" args={["#202828"]} />
       <fog attach="fog" args={["#202828", 14, 42]} />
       <StudioEnvironment />
