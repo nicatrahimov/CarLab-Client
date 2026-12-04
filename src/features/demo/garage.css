@@ -4,10 +4,18 @@
 .garage-heading p, .garage-footer p { margin: 0; }
 .garage-heading button { flex: none; }
 .garage-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: .65rem; }
-.garage-views, .garage-paint { display: flex; flex-wrap: wrap; align-items: center; }
-.garage-views { gap: .3rem; }
-.garage-views button { padding: .35rem .75rem; background: #1d2520; color: #f3f4ef; border: 1px solid #445347; font-size: .875rem; }
-.garage-views button:hover { background: #303d34; }
+.garage-views, .garage-paint, .garage-studio, .garage-lighting { display: flex; flex-wrap: wrap; align-items: center; }
+.garage-views, .garage-lighting { gap: .3rem; }
+.garage-studio { gap: .65rem; }
+.garage-views button, .garage-studio button, .garage-exit-photo {
+  padding: .35rem .75rem;
+  background: #1d2520;
+  color: #f3f4ef;
+  border: 1px solid #445347;
+  font-size: .875rem;
+}
+.garage-views button:hover, .garage-studio button:hover, .garage-exit-photo:hover { background: #303d34; }
+.garage-lighting button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 .garage-paint-label { color: #d5ded3; margin-inline: .25rem .65rem; font-size: .85rem; }
 .garage-swatch { display: grid; width: 44px; min-width: 44px; place-content: center; padding: 0; border-radius: 50%; background: transparent; }
 .garage-swatch span { display: block; width: 25px; height: 25px; border: 1px solid #adb7ac; border-radius: 50%; }
@@ -21,6 +29,10 @@
   border-radius: 13px;
   background: radial-gradient(ellipse at 50% 36%, #2a3831, #171d1a 66%);
 }
+.garage-viewport canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+body:has(.garage-viewport--photo) { overflow: hidden; }
+.garage-viewport--photo { position: fixed; z-index: 2; inset: 0; height: auto; border: 0; border-radius: 0; }
+.garage-exit-photo { position: absolute; z-index: 1; top: max(1rem, env(safe-area-inset-top)); right: max(1rem, env(safe-area-inset-right)); }
 .garage-message { position: absolute; inset: 0; display: grid; place-content: center; gap: .3rem; text-align: center; padding: 1.2rem; margin: 0; color: #c5ccc3; overflow-wrap: anywhere; }
 .garage-message strong { color: #f2f3ed; font-weight: 620; font-size: 1.3rem; }
 .garage-poster { position: relative; width: 100%; height: 100%; margin: 0; background: #3a4545; }

@@ -1,5 +1,5 @@
 import { Canvas, useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { Color, Mesh, MeshBasicMaterial, NeutralToneMapping, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Scene } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { LocalModel } from "./localModel";
@@ -12,8 +12,22 @@ const softboxes = [
   { position: [5.6, 2.5, 2.9], width: 2.6, height: 2.4, tint: "#fff8ef", intensity: 3.8 }
 ] as const;
 
-function StudioEnvironment() {
+const lightingPresets = {
+  day: { background: "#1d2227", floor: "#282d34", environment: .88, sky: "#f7f8ff", ambient: .34,
+    key: "#fff3e8", keyIntensity: 1.5, rim: "#dce7ff", rimIntensity: .58 },
+  night: { background: "#0e1622", floor: "#161c28", environment: .48, sky: "#b5cbff", ambient: .22,
+    key: "#f6e3dd", keyIntensity: .78, rim: "#94baff", rimIntensity: .8 }
+};
+
+export type GarageLighting = keyof typeof lightingPresets;
+
+function StudioEnvironment({ intensity }: { intensity: number }) {
   const { gl, scene, invalidate } = useThree();
+  useLayoutEffect(() => {
+    scene.environmentIntensity = intensity;
+    invalidate();
+  }, [intensity, scene, invalidate]);
+
   useEffect(() => {
     const studio = new Scene();
     studio.background = new Color(.036, .042, .051);
@@ -31,7 +45,6 @@ function StudioEnvironment() {
     const generator = new PMREMGenerator(gl);
     const map = generator.fromScene(studio, .035);
     scene.environment = map.texture;
-    scene.environmentIntensity = .88;
     panelShape.dispose();
     for (const finish of finishes) finish.dispose();
     generator.dispose();
@@ -46,21 +59,47 @@ function StudioEnvironment() {
 
 function CameraControls({ height, reset, frontAxis, view }: { height: number; reset: number; frontAxis?: FrontAxis; view: GarageView }) {
   const { camera, gl, invalidate, size } = useThree();
+  const lastFrame = useRef<{ reset: number; view: GarageView; frontAxis?: FrontAxis; height: number; distance: number } | null>(null);
   useLayoutEffect(() => {
-    const controls = new OrbitControls(camera, gl.domElement);
+    const canvas = gl.domElement;
+    const controls = new OrbitControls(camera, canvas);
     controls.enablePan = false;
     controls.minDistance = 2.8;
     controls.maxDistance = 27;
     controls.maxPolarAngle = Math.PI * .49;
     controls.target.set(0, height / 2, 0);
-    const distance = Math.max(4.8, 8.9 * size.height / size.width, height * 1.9);
-    camera.position.copy(cameraDirection(frontAxis, view).multiplyScalar(distance).add(controls.target));
+    const distance = Math.min(controls.maxDistance, Math.max(4.8, 8.9 * size.height / Math.max(1, size.width), height * 1.9));
+    const last = lastFrame.current;
+    if (last && last.reset === reset && last.frontAxis === frontAxis && last.view === view && last.height === height) {
+      camera.position.sub(controls.target).multiplyScalar(distance / last.distance).add(controls.target);
+    } else {
+      camera.position.copy(cameraDirection(frontAxis, view).multiplyScalar(distance).add(controls.target));
+    }
+    lastFrame.current = { reset, view, frontAxis, height, distance };
     if (camera instanceof PerspectiveCamera) camera.updateProjectionMatrix();
     controls.update();
     const refresh = () => invalidate();
+    const handleKeys = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      switch (event.key) {
+        case "ArrowLeft": controls.rotateLeft(.12); break;
+        case "ArrowRight": controls.rotateLeft(-.12); break;
+        case "ArrowUp": controls.rotateUp(.12); break;
+        case "ArrowDown": controls.rotateUp(-.12); break;
+        case "+":
+        case "=": controls.dollyIn(.88); break;
+        case "-": controls.dollyOut(.88); break;
+        default: return;
+      }
+      event.preventDefault();
+    };
+    canvas.tabIndex = 0;
+    canvas.setAttribute("aria-label", "3D vehicle. Arrow keys orbit. Plus and minus zoom.");
+    canvas.addEventListener("keydown", handleKeys);
     controls.addEventListener("change", refresh);
     invalidate();
     return () => {
+      canvas.removeEventListener("keydown", handleKeys);
       controls.removeEventListener("change", refresh);
       controls.dispose();
     };
@@ -77,24 +116,25 @@ function Finish({ model, paint }: { model: LocalModel; paint: PaintFinish | null
   return null;
 }
 
-export function GarageScene({ model, reset, frontAxis, view, paint }: {
-  model: LocalModel; reset: number; frontAxis?: FrontAxis; view: GarageView; paint: PaintFinish | null;
+export function GarageScene({ model, reset, frontAxis, view, paint, lighting }: {
+  model: LocalModel; reset: number; frontAxis?: FrontAxis; view: GarageView; paint: PaintFinish | null; lighting: GarageLighting;
 }) {
+  const preset = lightingPresets[lighting];
   return (
     <Canvas shadows dpr={[1, 1.6]} frameloop="demand" camera={{ fov: 39, near: .05, far: 120 }}
       gl={{ toneMapping: NeutralToneMapping, toneMappingExposure: .95 }}>
-      <color attach="background" args={["#1d2227"]} />
-      <fog attach="fog" args={["#1d2227", 12, 34]} />
-      <StudioEnvironment />
+      <color attach="background" args={[preset.background]} />
+      <fog attach="fog" args={[preset.background, 12, 34]} />
+      <StudioEnvironment intensity={preset.environment} />
       <Finish model={model} paint={paint} />
-      <hemisphereLight args={["#f7f8ff", "#54606b", .34]} />
-      <directionalLight color="#fff3e8" intensity={1.5} position={[4, 8, 5]} castShadow
+      <hemisphereLight color={preset.sky} groundColor="#54606b" intensity={preset.ambient} />
+      <directionalLight color={preset.key} intensity={preset.keyIntensity} position={[4, 8, 5]} castShadow
         shadow-mapSize={[1024, 1024]} shadow-camera-left={-5} shadow-camera-right={5}
         shadow-camera-top={5} shadow-camera-bottom={-5} shadow-normalBias={.025} />
-      <directionalLight color="#dce7ff" intensity={.58} position={[-5, 3, -4]} />
+      <directionalLight color={preset.rim} intensity={preset.rimIntensity} position={[-5, 3, -4]} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -.018, 0]} receiveShadow>
         <planeGeometry args={[120, 120]} />
-        <meshStandardMaterial color="#282d34" roughness={.88} />
+        <meshStandardMaterial color={preset.floor} roughness={.88} />
       </mesh>
       <group scale={model.scale}>
         <group position={model.offset}><primitive object={model.scene} /></group>

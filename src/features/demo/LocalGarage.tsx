@@ -1,5 +1,5 @@
-import { Component, useEffect, useRef, useState, type ReactNode } from "react";
-import { GarageScene } from "./GarageScene";
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { GarageScene, type GarageLighting } from "./GarageScene";
 import { readFrontAxis, type FrontAxis, type GarageView, type PaintFinish } from "./garageControls";
 import { readLocalModel, type LocalModel } from "./localModel";
 import "./garage.css";
@@ -11,6 +11,9 @@ type Status = { kind: "empty" } | { kind: "loading"; name: string } | { kind: "f
 const views: { id: GarageView; label: string }[] = [
   { id: "overview", label: "Overview" }, { id: "front", label: "Front" },
   { id: "side", label: "Side" }, { id: "rear", label: "Rear" }
+];
+const lights: { id: GarageLighting; label: string }[] = [
+  { id: "day", label: "Day" }, { id: "night", label: "Night" }
 ];
 const paints: { name: string; swatch: string; finish: PaintFinish | null }[] = [
   { name: "Original", swatch: "#eeeeec", finish: null },
@@ -53,12 +56,32 @@ class ViewerBoundary extends Component<{ children: ReactNode; fallback: ReactNod
 
 export default function LocalGarage() {
   const fileInput = useRef<HTMLInputElement>(null);
+  const photoButton = useRef<HTMLButtonElement>(null);
+  const exitPhotoButton = useRef<HTMLButtonElement>(null);
+  const restorePhotoFocus = useRef(false);
   const userSelectedFile = useRef(false);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [status, setStatus] = useState<Status>(hasDefaultFile ? { kind: "loading", name: "the demo model" } : { kind: "empty" });
   const [resetCamera, setResetCamera] = useState(0);
   const [view, setView] = useState<GarageView>("overview");
   const [paint, setPaint] = useState(paints[0]);
+  const [lighting, setLighting] = useState<GarageLighting>("day");
+  const [photoMode, setPhotoMode] = useState(false);
+
+  useLayoutEffect(() => {
+    if (!photoMode) {
+      if (restorePhotoFocus.current) photoButton.current?.focus();
+      restorePhotoFocus.current = false;
+      return;
+    }
+    restorePhotoFocus.current = true;
+    exitPhotoButton.current?.focus();
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPhotoMode(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [photoMode]);
 
   useEffect(() => {
     if (!hasDefaultFile) return;
@@ -108,6 +131,7 @@ export default function LocalGarage() {
 
   function open(selected: File) {
     userSelectedFile.current = true;
+    setPhotoMode(false);
     setStatus({ kind: "loading", name: selected.name });
     setView("overview");
     setPaint(paints[0]);
@@ -127,12 +151,12 @@ export default function LocalGarage() {
 
   return (
     <>
-      <header className="masthead">
+      <header className="masthead" inert={photoMode}>
         <span className="mark" aria-hidden="true" />CarLab
         <a className="masthead-link" href="/?library">Vehicle library</a>
       </header>
       <main className="garage">
-        <section className="garage-heading" aria-labelledby="garage-title">
+        <section className="garage-heading" aria-labelledby="garage-title" inert={photoMode}>
           <div>
             <h1 id="garage-title">{status.kind === "ready" ? status.name.replace(/\.glb$/i, "") : "Local 3D garage"}</h1>
             <p>{status.kind === "ready" ? "Local vehicle preview" : "Open a vehicle GLB from your device."}</p>
@@ -145,8 +169,8 @@ export default function LocalGarage() {
               if (selected) open(selected);
             }} />
         </section>
-        {status.kind === "ready" && supportsWebGL && (status.frontAxis || status.model.paintMaterials.length > 0) && (
-          <div className="garage-controls">
+        {status.kind === "ready" && supportsWebGL && (
+          <div className="garage-controls" inert={photoMode}>
             {status.frontAxis && (
               <div className="garage-views" role="group" aria-label="Camera views">
                 {views.map(option => (
@@ -165,9 +189,19 @@ export default function LocalGarage() {
                 ))}
               </div>
             )}
+            <div className="garage-studio">
+              <div className="garage-lighting" role="group" aria-label="Studio lighting">
+                {lights.map(option => (
+                  <button key={option.id} type="button" aria-pressed={lighting === option.id}
+                    onClick={() => setLighting(option.id)}>{option.label}</button>
+                ))}
+              </div>
+              <button ref={photoButton} type="button" onClick={() => setPhotoMode(true)}>Photo mode</button>
+            </div>
           </div>
         )}
-        <section className="garage-viewport" aria-label="Vehicle preview" onDragOver={event => event.preventDefault()}
+        <section className={photoMode ? "garage-viewport garage-viewport--photo" : "garage-viewport"}
+          aria-label={photoMode ? "Vehicle photo mode" : "Vehicle preview"} onDragOver={event => event.preventDefault()}
           onDrop={event => {
             event.preventDefault();
             const selected = event.dataTransfer.files[0];
@@ -181,11 +215,14 @@ export default function LocalGarage() {
             <p className="garage-message" role="alert">{status.message}</p>)}
           {status.kind === "ready" && (supportsWebGL ? (
             <ViewerBoundary fallback={<GarageFallback poster={status.poster} />}>
-              <GarageScene model={status.model} reset={resetCamera} frontAxis={status.frontAxis} view={view} paint={paint.finish} />
+              <GarageScene model={status.model} reset={resetCamera} frontAxis={status.frontAxis} view={view}
+                paint={paint.finish} lighting={lighting} />
             </ViewerBoundary>
           ) : <GarageFallback poster={status.poster} />)}
+          {photoMode && <button ref={exitPhotoButton} type="button" className="garage-exit-photo"
+            onClick={() => setPhotoMode(false)}>Exit photo mode</button>}
         </section>
-        <div className="garage-footer">
+        <div className="garage-footer" inert={photoMode}>
           {status.kind === "ready" ? (
             <>
               <p role="status">{supportsWebGL ? "Drag to orbit · Scroll or pinch to zoom" : "Rendering preview"}</p>
