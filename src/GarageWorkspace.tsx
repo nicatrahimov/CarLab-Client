@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type MouseEvent } from "react";
 import { VehicleLibrary, type LibraryState } from "./features/catalog/VehicleLibrary";
 import { loadVehicles } from "./features/catalog/catalog";
+import { updateGarageBuild, type GarageAppearance, type GarageBuild, type GarageBuildTarget } from "./features/demo/garageBuild";
 
 const Garage = lazy(() => import("./features/demo/LocalGarage"));
 const defaultVehicleId = import.meta.env.DEV ? import.meta.env.VITE_CARLAB_DEFAULT_VEHICLE || null : null;
@@ -20,6 +21,7 @@ export function GarageWorkspace() {
   const [catalog, setCatalog] = useState<LibraryState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [photoMode, setPhotoMode] = useState(false);
+  const [builds, setBuilds] = useState(() => new Map<string, GarageBuild>());
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,6 +57,10 @@ export function GarageWorkspace() {
     setAttempt(value => value + 1);
   }
 
+  function updateBuild(target: GarageBuildTarget, change: Partial<GarageAppearance>) {
+    setBuilds(current => new Map(current).set(target.vehicleId, updateGarageBuild(current.get(target.vehicleId), target, change)));
+  }
+
   const vehicles = catalog.status === "ready" ? catalog.vehicles : [];
   const preferred = vehicles.find(vehicle => vehicle.id === defaultVehicleId && vehicle.garage) ?? vehicles.find(vehicle => vehicle.garage);
   const vehicleId = route.local ? null : route.vehicleId ?? preferred?.id ?? null;
@@ -73,7 +79,8 @@ export function GarageWorkspace() {
       <main className="workspace" aria-label="CarLab garage">
         {vehicleId || route.local ? (
           <Suspense fallback={<div className="workspace-empty" role="status">Opening the garage…</div>}>
-            <Garage key={vehicleId ?? "local"} vehicleId={vehicleId} preview={preview} photoMode={photoMode} setPhotoMode={setPhotoMode} />
+            <Garage key={vehicleId ?? "local"} vehicleId={vehicleId} preview={preview} photoMode={photoMode} setPhotoMode={setPhotoMode}
+              build={vehicleId ? builds.get(vehicleId) : undefined} onBuildChange={updateBuild} />
           </Suspense>
         ) : (
           <section className="workspace-empty">
