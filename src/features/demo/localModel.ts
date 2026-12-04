@@ -5,14 +5,13 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import dracoWasmUrl from "three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?url";
 import dracoWrapperUrl from "three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js?url";
 import { validateGlb } from "./glbFile";
-import { captureFinishMaterials, findFinishMaterials, isolateMeshMaterials, type AngelEyes, type AngelEyesOption, type CabinCamera,
+import { captureFinishMaterials, findFinishMaterials, isolateMeshMaterials, type AngelEyes, type AngelEyesOption,
   type FinishMaterial } from "./garageControls";
 
 export type DemoModelOptions = {
   paintMaterial?: string;
   wheelMaterial?: string;
   exhaustNode?: string;
-  cabinCamera?: CabinCamera;
   angelEyes?: AngelEyesOption;
 };
 
@@ -24,7 +23,6 @@ export type LocalModel = {
   paintMaterials: FinishMaterial[];
   wheelMaterials: FinishMaterial[];
   exhaustMaterials: FinishMaterial[];
-  cabinCamera?: CabinCamera;
   angelEyes?: AngelEyes;
   dispose: () => void;
 };
@@ -98,10 +96,8 @@ export async function readLocalModel(file: File, options: DemoModelOptions): Pro
     const center = bounds.getCenter(new Vector3());
     const scale = 4.6 / largest;
     const offset: LocalModel["offset"] = [-center.x, -bounds.min.y, -center.z];
-    const normalize = (point: Vector3) => point.clone().add(new Vector3(...offset)).multiplyScalar(scale);
-    const cabinCamera = options.cabinCamera ? { eye: normalize(options.cabinCamera.eye), lookAt: normalize(options.cabinCamera.lookAt) } : undefined;
     return { scene: gltf.scene, offset, scale, height: size.y * scale,
-      paintMaterials, wheelMaterials, exhaustMaterials, cabinCamera, angelEyes, dispose };
+      paintMaterials, wheelMaterials, exhaustMaterials, angelEyes, dispose };
   } finally {
     draco.dispose();
   }

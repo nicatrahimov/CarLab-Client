@@ -13,7 +13,6 @@ function localDemoFiles(demo: Record<string, string | undefined>): Plugin {
     "X-CarLab-Paint-Material": demo.CARLAB_DEMO_PAINT_MATERIAL,
     "X-CarLab-Wheel-Material": demo.CARLAB_DEMO_WHEEL_MATERIAL,
     "X-CarLab-Front-Axis": demo.CARLAB_DEMO_FRONT_AXIS,
-    "X-CarLab-Cabin-Camera": demo.CARLAB_DEMO_CABIN_CAMERA,
     "X-CarLab-Exhaust-Node": demo.CARLAB_DEMO_EXHAUST_NODE,
     "X-CarLab-Angel-Eyes": demo.CARLAB_DEMO_ANGEL_EYES
   };

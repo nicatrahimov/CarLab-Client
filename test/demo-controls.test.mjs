@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { BoxGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Texture } from "three";
 import { applyFinish, cameraDirection, captureFinishMaterials, findFinishMaterials, isolateMeshMaterials, readAngelEyes,
-  readCabinCamera, readFrontAxis, setAngelEyes } from "../src/features/demo/garageControls.ts";
+  readFrontAxis, setAngelEyes } from "../src/features/demo/garageControls.ts";
 
 test("front, side and rear align to the configured vehicle orientation", () => {
   const front = cameraDirection(readFrontAxis("+x"), "front");
@@ -56,15 +56,6 @@ test("wheel finishes restore stock independently of body paint and preserve tire
   assert.deepEqual([wheel.roughness, wheel.metalness, wheel.clearcoat, wheel.specularIntensity], [.5, 0, 0, 0]);
   assert.equal(wheel.map, texture);
   assert.equal(body.color.getHexString(), "a11933");
-});
-
-test("cabin camera requires six finite values and a separate look target", () => {
-  const camera = readCabinCamera("-0.135,0.78,-0.29,0.89,0.49,-0.10");
-  assert.deepEqual(camera.eye.toArray(), [-.135, .78, -.29]);
-  assert.deepEqual(camera.lookAt.toArray(), [.89, .49, -.1]);
-  for (const invalid of ["", "0,1,0,0,1,0", "0,1,,1,1,0", "0,NaN,0,1,1,0", "0,1,0,1,1,0,1"]) {
-    assert.equal(readCabinCamera(invalid), undefined);
-  }
 });
 
 test("angel eyes validate the asset face range and switch only the paired lamp nodes", () => {

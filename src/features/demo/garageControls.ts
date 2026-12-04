@@ -1,20 +1,9 @@
 import { Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Vector3, type Color, type Material, type Object3D } from "three";
 
 export type FrontAxis = "+x" | "-x" | "+z" | "-z";
-export type GarageView = "overview" | "front" | "side" | "rear" | "interior";
-export type CabinCamera = { eye: Vector3; lookAt: Vector3 };
+export type GarageView = "overview" | "front" | "side" | "rear";
 export type AngelEyes = { unlit: Object3D; lit: Object3D };
 export type AngelEyesOption = { unlit: string; lit: string; start: number; count: number };
-
-export function readCabinCamera(value: string): CabinCamera | undefined {
-  const fields = value.split(",");
-  if (fields.length !== 6 || fields.some(field => !field.trim() || !Number.isFinite(Number(field)))) return;
-  const [x, y, z, lookX, lookY, lookZ] = fields.map(Number);
-  const eye = new Vector3(x, y, z);
-  const lookAt = new Vector3(lookX, lookY, lookZ);
-  if (eye.distanceToSquared(lookAt) < 1e-6) return;
-  return { eye, lookAt };
-}
 
 export function setAngelEyes(eyes: AngelEyes | undefined, enabled: boolean): void {
   if (!eyes) return;

@@ -1,6 +1,6 @@
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { GarageScene, type GarageLighting } from "./GarageScene";
-import { readAngelEyes, readCabinCamera, readFrontAxis, type FrontAxis, type GarageView, type MaterialFinish } from "./garageControls";
+import { readAngelEyes, readFrontAxis, type FrontAxis, type GarageView, type MaterialFinish } from "./garageControls";
 import { readLocalModel, type DemoModelOptions, type LocalModel } from "./localModel";
 import "./garage.css";
 
@@ -17,18 +17,17 @@ const lights: { id: GarageLighting; label: string }[] = [
   { id: "day", label: "Day" }, { id: "night", label: "Night" }
 ];
 const paints: FinishOption[] = [
-  { name: "Original", swatch: "#eeeeec", finish: null },
-  { name: "Graphite", swatch: "#4a515b", finish: {
-    color: "#343942", metalness: .56, roughness: .34, clearcoat: .92, clearcoatRoughness: .17, specularIntensity: .9
+  { name: "White", swatch: "#f1f2f4", finish: {
+    color: "#eef0f4", metalness: .14, roughness: .33, clearcoat: .92, clearcoatRoughness: .14, specularIntensity: .92
   } },
-  { name: "Steel Blue", swatch: "#275cac", finish: {
-    color: "#123d87", metalness: .49, roughness: .31, clearcoat: .95, clearcoatRoughness: .14, specularIntensity: .94
+  { name: "Black", swatch: "#1b1c20", finish: {
+    color: "#16171b", metalness: .22, roughness: .31, clearcoat: .95, clearcoatRoughness: .14, specularIntensity: .94
   } },
-  { name: "Crimson", swatch: "#ba273e", finish: {
-    color: "#a11933", metalness: .36, roughness: .32, clearcoat: .94, clearcoatRoughness: .13, specularIntensity: .93
+  { name: "Red", swatch: "#c42932", finish: {
+    color: "#b51e2b", metalness: .36, roughness: .32, clearcoat: .94, clearcoatRoughness: .13, specularIntensity: .93
   } },
-  { name: "Sage", swatch: "#597547", finish: {
-    color: "#456138", metalness: .42, roughness: .37, clearcoat: .86, clearcoatRoughness: .19, specularIntensity: .88
+  { name: "Millionaire Blue", swatch: "#2769d2", finish: {
+    color: "#1458c1", metalness: .44, roughness: .31, clearcoat: .95, clearcoatRoughness: .14, specularIntensity: .94
   } }
 ];
 const wheelFinishes: FinishOption[] = [
@@ -145,7 +144,7 @@ export default function LocalGarage() {
       const frontAxis = readFrontAxis(readHeader("X-CarLab-Front-Axis"));
       const options: DemoModelOptions = {
         paintMaterial: readHeader("X-CarLab-Paint-Material"), wheelMaterial: readHeader("X-CarLab-Wheel-Material"),
-        exhaustNode: readHeader("X-CarLab-Exhaust-Node"), cabinCamera: readCabinCamera(readHeader("X-CarLab-Cabin-Camera")),
+        exhaustNode: readHeader("X-CarLab-Exhaust-Node"),
         angelEyes: readAngelEyes(readHeader("X-CarLab-Angel-Eyes"))
       };
       if (controller.signal.aborted || userSelectedFile.current) return;
@@ -228,12 +227,11 @@ export default function LocalGarage() {
         </section>
         {status.kind === "ready" && supportsWebGL && (
           <div className="garage-controls" inert={photoMode}>
-            {(status.frontAxis || status.model.cabinCamera) && (
+            {status.frontAxis && (
               <div className="garage-views" role="group" aria-label="Camera views">
-                {(status.frontAxis ? views : views.slice(0, 1)).map(option => (
+                {views.map(option => (
                   <button key={option.id} type="button" onClick={() => frame(option.id)}>{option.label}</button>
                 ))}
-                {status.model.cabinCamera && <button type="button" onClick={() => frame("interior")}>Interior</button>}
               </div>
             )}
             <div className="garage-studio">
@@ -287,8 +285,7 @@ export default function LocalGarage() {
         <div className="garage-footer" inert={photoMode}>
           {status.kind === "ready" ? (
             <>
-              <p role="status">{supportsWebGL ? (view === "interior" ? "Drag or use the arrow keys to look around" :
-                "Drag to orbit · Scroll or pinch to zoom") : "Rendering preview"}</p>
+              <p role="status">{supportsWebGL ? "Drag to orbit · Scroll or pinch to zoom" : "Rendering preview"}</p>
               <div className="garage-actions">
                 {supportsWebGL && <button type="button" onClick={() => frame("overview")}>Reset camera</button>}
                 <button type="button" onClick={clear}>Clear model</button>
