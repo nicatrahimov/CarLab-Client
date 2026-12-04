@@ -41,6 +41,7 @@ function localDemoFiles(demo: Record<string, string | undefined>): Plugin {
             "X-CarLab-File-Name": encodeURIComponent(basename(source.path)),
             "X-CarLab-Has-Poster": isModel && poster ? "1" : "0",
             ...(isModel && demo.CARLAB_DEMO_PAINT_MATERIAL ? { "X-CarLab-Paint-Material": encodeURIComponent(demo.CARLAB_DEMO_PAINT_MATERIAL) } : {}),
+            ...(isModel && demo.CARLAB_DEMO_WHEEL_MATERIAL ? { "X-CarLab-Wheel-Material": encodeURIComponent(demo.CARLAB_DEMO_WHEEL_MATERIAL) } : {}),
             ...(isModel && demo.CARLAB_DEMO_FRONT_AXIS ? { "X-CarLab-Front-Axis": encodeURIComponent(demo.CARLAB_DEMO_FRONT_AXIS) } : {})
           });
           response.end(request.method === "HEAD" ? undefined : bytes);

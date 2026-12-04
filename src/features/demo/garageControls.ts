@@ -24,18 +24,18 @@ export function cameraDirection(axis: FrontAxis | undefined, view: GarageView): 
   return direction.normalize();
 }
 
-type PaintSurface = { metalness: number; roughness: number };
-type PaintCoat = { clearcoat: number; clearcoatRoughness: number; specularIntensity: number };
-export type PaintFinish = PaintSurface & PaintCoat & { color: string };
+type Surface = { metalness: number; roughness: number };
+type Coat = { clearcoat: number; clearcoatRoughness: number; specularIntensity: number };
+export type MaterialFinish = Surface & Coat & { color: string };
 
-export type PaintMaterial = {
+export type FinishMaterial = {
   material: MeshStandardMaterial;
-  original: PaintSurface & { color: Color; coat?: PaintCoat };
+  original: Surface & { color: Color; coat?: Coat };
 };
 
-export function findPaintMaterials(materials: Iterable<Material>, name?: string): PaintMaterial[] {
+export function findFinishMaterials(materials: Iterable<Material>, name?: string): FinishMaterial[] {
   if (!name) return [];
-  const matches: PaintMaterial[] = [];
+  const matches: FinishMaterial[] = [];
   for (const material of materials) {
     if (material.name !== name || !(material instanceof MeshStandardMaterial)) continue;
     const { color, metalness, roughness } = material;
@@ -47,7 +47,7 @@ export function findPaintMaterials(materials: Iterable<Material>, name?: string)
   return matches;
 }
 
-export function applyPaint(materials: PaintMaterial[], finish: PaintFinish | null): void {
+export function applyFinish(materials: FinishMaterial[], finish: MaterialFinish | null): void {
   for (const { material, original } of materials) {
     const surface = finish ?? original;
     material.color.set(surface.color);

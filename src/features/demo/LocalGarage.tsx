@@ -1,12 +1,13 @@
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { GarageScene, type GarageLighting } from "./GarageScene";
-import { readFrontAxis, type FrontAxis, type GarageView, type PaintFinish } from "./garageControls";
+import { readFrontAxis, type FrontAxis, type GarageView, type MaterialFinish } from "./garageControls";
 import { readLocalModel, type LocalModel } from "./localModel";
 import "./garage.css";
 
-type Selection = { file: File; poster?: string; paintMaterial?: string; frontAxis?: FrontAxis };
+type Selection = { file: File; poster?: string; paintMaterial?: string; wheelMaterial?: string; frontAxis?: FrontAxis };
 type Status = { kind: "empty" } | { kind: "loading"; name: string } | { kind: "failed"; message: string; poster?: string } |
   { kind: "ready"; name: string; model: LocalModel; poster?: string; frontAxis?: FrontAxis };
+type FinishOption = { name: string; swatch: string; finish: MaterialFinish | null };
 
 const views: { id: GarageView; label: string }[] = [
   { id: "overview", label: "Overview" }, { id: "front", label: "Front" },
@@ -15,7 +16,7 @@ const views: { id: GarageView; label: string }[] = [
 const lights: { id: GarageLighting; label: string }[] = [
   { id: "day", label: "Day" }, { id: "night", label: "Night" }
 ];
-const paints: { name: string; swatch: string; finish: PaintFinish | null }[] = [
+const paints: FinishOption[] = [
   { name: "Original", swatch: "#eeeeec", finish: null },
   { name: "Graphite", swatch: "#4a515b", finish: {
     color: "#343942", metalness: .56, roughness: .34, clearcoat: .92, clearcoatRoughness: .17, specularIntensity: .9
@@ -30,11 +31,41 @@ const paints: { name: string; swatch: string; finish: PaintFinish | null }[] = [
     color: "#456138", metalness: .42, roughness: .37, clearcoat: .86, clearcoatRoughness: .19, specularIntensity: .88
   } }
 ];
+const wheelFinishes: FinishOption[] = [
+  { name: "Original", swatch: "#858789", finish: null },
+  { name: "Polished Silver", swatch: "#c7cbd0", finish: {
+    color: "#ffffff", metalness: .24, roughness: .22, clearcoat: .62, clearcoatRoughness: .14, specularIntensity: .96
+  } },
+  { name: "Satin Bronze", swatch: "#b67c47", finish: {
+    color: "#eda460", metalness: .46, roughness: .36, clearcoat: .27, clearcoatRoughness: .27, specularIntensity: .88
+  } },
+  { name: "Gunmetal", swatch: "#555e68", finish: {
+    color: "#636c79", metalness: .58, roughness: .35, clearcoat: .32, clearcoatRoughness: .24, specularIntensity: .9
+  } }
+];
 
 const hasDefaultFile = import.meta.env.VITE_CARLAB_DEMO_DEFAULT === "true";
 const webgl = document.createElement("canvas").getContext("webgl2");
 const supportsWebGL = webgl !== null;
 webgl?.getExtension("WEBGL_lose_context")?.loseContext();
+
+function FinishSwatches({ label, ariaLabel, options, selected, onSelect }: {
+  label: string; ariaLabel: string; options: FinishOption[]; selected: FinishOption; onSelect: (option: FinishOption) => void;
+}) {
+  return (
+    <div className="garage-finishes" role="group" aria-label={ariaLabel}>
+      <span className="garage-finish-label" aria-live="polite">{label} · {selected.name}</span>
+      <div className="garage-finish-options">
+        {options.map(option => (
+          <button key={option.name} type="button" className="garage-swatch" aria-label={`${option.name} ${ariaLabel.toLowerCase()}`}
+            title={option.name} aria-pressed={selected === option} onClick={() => onSelect(option)}>
+            <span aria-hidden="true" style={{ backgroundColor: option.swatch }} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function GarageFallback({ poster }: { poster?: string }) {
   return poster ? (
@@ -65,6 +96,7 @@ export default function LocalGarage() {
   const [resetCamera, setResetCamera] = useState(0);
   const [view, setView] = useState<GarageView>("overview");
   const [paint, setPaint] = useState(paints[0]);
+  const [wheels, setWheels] = useState(wheelFinishes[0]);
   const [lighting, setLighting] = useState<GarageLighting>("day");
   const [photoMode, setPhotoMode] = useState(false);
 
@@ -93,10 +125,11 @@ export default function LocalGarage() {
       const file = new File([await response.blob()], name, { type: "model/gltf-binary" });
       const poster = response.headers.get("X-CarLab-Has-Poster") === "1" ? "/__carlab_demo/poster" : undefined;
       const paintMaterial = decodeURIComponent(response.headers.get("X-CarLab-Paint-Material") ?? "") || undefined;
+      const wheelMaterial = decodeURIComponent(response.headers.get("X-CarLab-Wheel-Material") ?? "") || undefined;
       const frontAxis = readFrontAxis(decodeURIComponent(response.headers.get("X-CarLab-Front-Axis") ?? ""));
       if (controller.signal.aborted || userSelectedFile.current) return;
       setStatus({ kind: "loading", name });
-      setSelection({ file, poster, paintMaterial, frontAxis });
+      setSelection({ file, poster, paintMaterial, wheelMaterial, frontAxis });
     }
     openDefault().catch((error: unknown) => {
       if (!controller.signal.aborted && !userSelectedFile.current) {
@@ -108,10 +141,10 @@ export default function LocalGarage() {
 
   useEffect(() => {
     if (!selection) return;
-    const { file, poster, paintMaterial, frontAxis } = selection;
+    const { file, poster, paintMaterial, wheelMaterial, frontAxis } = selection;
     let active = true;
     let loaded: LocalModel | undefined;
-    readLocalModel(file, paintMaterial).then(model => {
+    readLocalModel(file, { paintMaterial, wheelMaterial }).then(model => {
       if (!active) {
         model.dispose();
         return;
@@ -135,6 +168,7 @@ export default function LocalGarage() {
     setStatus({ kind: "loading", name: selected.name });
     setView("overview");
     setPaint(paints[0]);
+    setWheels(wheelFinishes[0]);
     setSelection({ file: selected });
   }
 
@@ -178,17 +212,6 @@ export default function LocalGarage() {
                 ))}
               </div>
             )}
-            {status.model.paintMaterials.length > 0 && (
-              <div className="garage-paint" role="group" aria-label="Body paint">
-                <span className="garage-paint-label" aria-live="polite">Paint · {paint.name}</span>
-                {paints.map(option => (
-                  <button key={option.name} type="button" className="garage-swatch" aria-label={`${option.name} paint`}
-                    title={option.name} aria-pressed={paint.name === option.name} onClick={() => setPaint(option)}>
-                    <span aria-hidden="true" style={{ backgroundColor: option.swatch }} />
-                  </button>
-                ))}
-              </div>
-            )}
             <div className="garage-studio">
               <div className="garage-lighting" role="group" aria-label="Studio lighting">
                 {lights.map(option => (
@@ -198,6 +221,16 @@ export default function LocalGarage() {
               </div>
               <button ref={photoButton} type="button" onClick={() => setPhotoMode(true)}>Photo mode</button>
             </div>
+            {(status.model.paintMaterials.length > 0 || status.model.wheelMaterials.length > 0) && (
+              <div className="garage-finish-controls">
+                {status.model.paintMaterials.length > 0 && (
+                  <FinishSwatches label="Paint" ariaLabel="Body paint" options={paints} selected={paint} onSelect={setPaint} />
+                )}
+                {status.model.wheelMaterials.length > 0 && (
+                  <FinishSwatches label="Wheels" ariaLabel="Wheel finish" options={wheelFinishes} selected={wheels} onSelect={setWheels} />
+                )}
+              </div>
+            )}
           </div>
         )}
         <section className={photoMode ? "garage-viewport garage-viewport--photo" : "garage-viewport"}
@@ -216,7 +249,7 @@ export default function LocalGarage() {
           {status.kind === "ready" && (supportsWebGL ? (
             <ViewerBoundary fallback={<GarageFallback poster={status.poster} />}>
               <GarageScene model={status.model} reset={resetCamera} frontAxis={status.frontAxis} view={view}
-                paint={paint.finish} lighting={lighting} />
+                paint={paint.finish} wheels={wheels.finish} lighting={lighting} />
             </ViewerBoundary>
           ) : <GarageFallback poster={status.poster} />)}
           {photoMode && <button ref={exitPhotoButton} type="button" className="garage-exit-photo"

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { Color, Mesh, MeshBasicMaterial, NeutralToneMapping, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Scene } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { LocalModel } from "./localModel";
-import { applyPaint, cameraDirection, type FrontAxis, type GarageView, type PaintFinish } from "./garageControls";
+import { applyFinish, cameraDirection, type FinishMaterial, type FrontAxis, type GarageView, type MaterialFinish } from "./garageControls";
 
 const softboxes = [
   { position: [1.9, 5, .65], width: 6.6, height: 2.8, tint: "#fff1e4", intensity: 7.0 },
@@ -107,17 +107,18 @@ function CameraControls({ height, reset, frontAxis, view }: { height: number; re
   return null;
 }
 
-function Finish({ model, paint }: { model: LocalModel; paint: PaintFinish | null }) {
+function Finish({ materials, finish }: { materials: FinishMaterial[]; finish: MaterialFinish | null }) {
   const { invalidate } = useThree();
   useLayoutEffect(() => {
-    applyPaint(model.paintMaterials, paint);
+    applyFinish(materials, finish);
     invalidate();
-  }, [model, paint, invalidate]);
+  }, [materials, finish, invalidate]);
   return null;
 }
 
-export function GarageScene({ model, reset, frontAxis, view, paint, lighting }: {
-  model: LocalModel; reset: number; frontAxis?: FrontAxis; view: GarageView; paint: PaintFinish | null; lighting: GarageLighting;
+export function GarageScene({ model, reset, frontAxis, view, paint, wheels, lighting }: {
+  model: LocalModel; reset: number; frontAxis?: FrontAxis; view: GarageView; paint: MaterialFinish | null;
+  wheels: MaterialFinish | null; lighting: GarageLighting;
 }) {
   const preset = lightingPresets[lighting];
   return (
@@ -126,7 +127,8 @@ export function GarageScene({ model, reset, frontAxis, view, paint, lighting }: 
       <color attach="background" args={[preset.background]} />
       <fog attach="fog" args={[preset.background, 12, 34]} />
       <StudioEnvironment intensity={preset.environment} />
-      <Finish model={model} paint={paint} />
+      <Finish materials={model.paintMaterials} finish={paint} />
+      <Finish materials={model.wheelMaterials} finish={wheels} />
       <hemisphereLight color={preset.sky} groundColor="#54606b" intensity={preset.ambient} />
       <directionalLight color={preset.key} intensity={preset.keyIntensity} position={[4, 8, 5]} castShadow
         shadow-mapSize={[1024, 1024]} shadow-camera-left={-5} shadow-camera-right={5}
