@@ -1,10 +1,10 @@
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { GarageScene, type GarageLighting } from "./GarageScene";
-import { readFrontAxis, type FrontAxis, type GarageView, type MaterialFinish } from "./garageControls";
-import { readLocalModel, type LocalModel } from "./localModel";
+import { readAngelEyes, readCabinCamera, readFrontAxis, type FrontAxis, type GarageView, type MaterialFinish } from "./garageControls";
+import { readLocalModel, type DemoModelOptions, type LocalModel } from "./localModel";
 import "./garage.css";
 
-type Selection = { file: File; poster?: string; paintMaterial?: string; wheelMaterial?: string; frontAxis?: FrontAxis };
+type Selection = { file: File; poster?: string; frontAxis?: FrontAxis; options: DemoModelOptions };
 type Status = { kind: "empty" } | { kind: "loading"; name: string } | { kind: "failed"; message: string; poster?: string } |
   { kind: "ready"; name: string; model: LocalModel; poster?: string; frontAxis?: FrontAxis };
 type FinishOption = { name: string; swatch: string; finish: MaterialFinish | null };
@@ -41,6 +41,21 @@ const wheelFinishes: FinishOption[] = [
   } },
   { name: "Gunmetal", swatch: "#555e68", finish: {
     color: "#636c79", metalness: .58, roughness: .35, clearcoat: .32, clearcoatRoughness: .24, specularIntensity: .9
+  } },
+  { name: "Satin Black", swatch: "#292a2d", finish: {
+    color: "#323235", metalness: .14, roughness: .46, clearcoat: .23, clearcoatRoughness: .32, specularIntensity: .86
+  } }
+];
+const exhaustFinishes: FinishOption[] = [
+  { name: "Original", swatch: "#86878b", finish: null },
+  { name: "Polished Chrome", swatch: "#d2d7e2", finish: {
+    color: "#ffffff", metalness: .76, roughness: .18, clearcoat: .65, clearcoatRoughness: .14, specularIntensity: .98
+  } },
+  { name: "Brushed Titanium", swatch: "#a99c92", finish: {
+    color: "#cbb39e", metalness: .45, roughness: .35, clearcoat: .15, clearcoatRoughness: .26, specularIntensity: .84
+  } },
+  { name: "Black", swatch: "#2d2e31", finish: {
+    color: "#3e3f43", metalness: .24, roughness: .42, clearcoat: .16, clearcoatRoughness: .3, specularIntensity: .82
   } }
 ];
 
@@ -97,6 +112,8 @@ export default function LocalGarage() {
   const [view, setView] = useState<GarageView>("overview");
   const [paint, setPaint] = useState(paints[0]);
   const [wheels, setWheels] = useState(wheelFinishes[0]);
+  const [exhaust, setExhaust] = useState(exhaustFinishes[0]);
+  const [angelEyesOn, setAngelEyesOn] = useState(false);
   const [lighting, setLighting] = useState<GarageLighting>("day");
   const [photoMode, setPhotoMode] = useState(false);
 
@@ -124,12 +141,16 @@ export default function LocalGarage() {
       const name = decodeURIComponent(response.headers.get("X-CarLab-File-Name") ?? "demo.glb");
       const file = new File([await response.blob()], name, { type: "model/gltf-binary" });
       const poster = response.headers.get("X-CarLab-Has-Poster") === "1" ? "/__carlab_demo/poster" : undefined;
-      const paintMaterial = decodeURIComponent(response.headers.get("X-CarLab-Paint-Material") ?? "") || undefined;
-      const wheelMaterial = decodeURIComponent(response.headers.get("X-CarLab-Wheel-Material") ?? "") || undefined;
-      const frontAxis = readFrontAxis(decodeURIComponent(response.headers.get("X-CarLab-Front-Axis") ?? ""));
+      const readHeader = (name: string) => decodeURIComponent(response.headers.get(name) ?? "");
+      const frontAxis = readFrontAxis(readHeader("X-CarLab-Front-Axis"));
+      const options: DemoModelOptions = {
+        paintMaterial: readHeader("X-CarLab-Paint-Material"), wheelMaterial: readHeader("X-CarLab-Wheel-Material"),
+        exhaustNode: readHeader("X-CarLab-Exhaust-Node"), cabinCamera: readCabinCamera(readHeader("X-CarLab-Cabin-Camera")),
+        angelEyes: readAngelEyes(readHeader("X-CarLab-Angel-Eyes"))
+      };
       if (controller.signal.aborted || userSelectedFile.current) return;
       setStatus({ kind: "loading", name });
-      setSelection({ file, poster, paintMaterial, wheelMaterial, frontAxis });
+      setSelection({ file, poster, options, frontAxis });
     }
     openDefault().catch((error: unknown) => {
       if (!controller.signal.aborted && !userSelectedFile.current) {
@@ -141,10 +162,10 @@ export default function LocalGarage() {
 
   useEffect(() => {
     if (!selection) return;
-    const { file, poster, paintMaterial, wheelMaterial, frontAxis } = selection;
+    const { file, poster, options, frontAxis } = selection;
     let active = true;
     let loaded: LocalModel | undefined;
-    readLocalModel(file, { paintMaterial, wheelMaterial }).then(model => {
+    readLocalModel(file, options).then(model => {
       if (!active) {
         model.dispose();
         return;
@@ -169,7 +190,9 @@ export default function LocalGarage() {
     setView("overview");
     setPaint(paints[0]);
     setWheels(wheelFinishes[0]);
-    setSelection({ file: selected });
+    setExhaust(exhaustFinishes[0]);
+    setAngelEyesOn(false);
+    setSelection({ file: selected, options: {} });
   }
 
   function frame(next: GarageView) {
@@ -205,11 +228,12 @@ export default function LocalGarage() {
         </section>
         {status.kind === "ready" && supportsWebGL && (
           <div className="garage-controls" inert={photoMode}>
-            {status.frontAxis && (
+            {(status.frontAxis || status.model.cabinCamera) && (
               <div className="garage-views" role="group" aria-label="Camera views">
-                {views.map(option => (
+                {(status.frontAxis ? views : views.slice(0, 1)).map(option => (
                   <button key={option.id} type="button" onClick={() => frame(option.id)}>{option.label}</button>
                 ))}
+                {status.model.cabinCamera && <button type="button" onClick={() => frame("interior")}>Interior</button>}
               </div>
             )}
             <div className="garage-studio">
@@ -219,15 +243,20 @@ export default function LocalGarage() {
                     onClick={() => setLighting(option.id)}>{option.label}</button>
                 ))}
               </div>
+              {status.model.angelEyes && <button type="button" aria-pressed={angelEyesOn}
+                onClick={() => setAngelEyesOn(on => !on)}>Angel eyes</button>}
               <button ref={photoButton} type="button" onClick={() => setPhotoMode(true)}>Photo mode</button>
             </div>
-            {(status.model.paintMaterials.length > 0 || status.model.wheelMaterials.length > 0) && (
+            {(status.model.paintMaterials.length > 0 || status.model.wheelMaterials.length > 0 || status.model.exhaustMaterials.length > 0) && (
               <div className="garage-finish-controls">
                 {status.model.paintMaterials.length > 0 && (
                   <FinishSwatches label="Paint" ariaLabel="Body paint" options={paints} selected={paint} onSelect={setPaint} />
                 )}
                 {status.model.wheelMaterials.length > 0 && (
                   <FinishSwatches label="Wheels" ariaLabel="Wheel finish" options={wheelFinishes} selected={wheels} onSelect={setWheels} />
+                )}
+                {status.model.exhaustMaterials.length > 0 && (
+                  <FinishSwatches label="Exhaust" ariaLabel="Exhaust tip finish" options={exhaustFinishes} selected={exhaust} onSelect={setExhaust} />
                 )}
               </div>
             )}
@@ -249,7 +278,7 @@ export default function LocalGarage() {
           {status.kind === "ready" && (supportsWebGL ? (
             <ViewerBoundary fallback={<GarageFallback poster={status.poster} />}>
               <GarageScene model={status.model} reset={resetCamera} frontAxis={status.frontAxis} view={view}
-                paint={paint.finish} wheels={wheels.finish} lighting={lighting} />
+                paint={paint.finish} wheels={wheels.finish} exhaust={exhaust.finish} angelEyesOn={angelEyesOn} lighting={lighting} />
             </ViewerBoundary>
           ) : <GarageFallback poster={status.poster} />)}
           {photoMode && <button ref={exitPhotoButton} type="button" className="garage-exit-photo"
@@ -258,7 +287,8 @@ export default function LocalGarage() {
         <div className="garage-footer" inert={photoMode}>
           {status.kind === "ready" ? (
             <>
-              <p role="status">{supportsWebGL ? "Drag to orbit · Scroll or pinch to zoom" : "Rendering preview"}</p>
+              <p role="status">{supportsWebGL ? (view === "interior" ? "Drag or use the arrow keys to look around" :
+                "Drag to orbit · Scroll or pinch to zoom") : "Rendering preview"}</p>
               <div className="garage-actions">
                 {supportsWebGL && <button type="button" onClick={() => frame("overview")}>Reset camera</button>}
                 <button type="button" onClick={clear}>Clear model</button>

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MeshPhysicalMaterial, MeshStandardMaterial, Texture } from "three";
-import { applyFinish, cameraDirection, findFinishMaterials, readFrontAxis } from "../src/features/demo/garageControls.ts";
+import { BoxGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Texture } from "three";
+import { applyFinish, cameraDirection, captureFinishMaterials, findFinishMaterials, isolateMeshMaterials, readAngelEyes,
+  readCabinCamera, readFrontAxis, setAngelEyes } from "../src/features/demo/garageControls.ts";
 
 test("front, side and rear align to the configured vehicle orientation", () => {
   const front = cameraDirection(readFrontAxis("+x"), "front");
@@ -55,4 +56,42 @@ test("wheel finishes restore stock independently of body paint and preserve tire
   assert.deepEqual([wheel.roughness, wheel.metalness, wheel.clearcoat, wheel.specularIntensity], [.5, 0, 0, 0]);
   assert.equal(wheel.map, texture);
   assert.equal(body.color.getHexString(), "a11933");
+});
+
+test("cabin camera requires six finite values and a separate look target", () => {
+  const camera = readCabinCamera("-0.135,0.78,-0.29,0.89,0.49,-0.10");
+  assert.deepEqual(camera.eye.toArray(), [-.135, .78, -.29]);
+  assert.deepEqual(camera.lookAt.toArray(), [.89, .49, -.1]);
+  for (const invalid of ["", "0,1,0,0,1,0", "0,1,,1,1,0", "0,NaN,0,1,1,0", "0,1,0,1,1,0,1"]) {
+    assert.equal(readCabinCamera(invalid), undefined);
+  }
+});
+
+test("angel eyes validate the asset face range and switch only the paired lamp nodes", () => {
+  assert.deepEqual(readAngelEyes("lit.smd|lit_1.smd|72|288"), { unlit: "lit.smd", lit: "lit_1.smd", start: 72, count: 288 });
+  for (const invalid of ["lit.smd|lit.smd|0|3", "a|b|2|3", "a|b|0|7", "a|b|0|0", "a|b|0|"]) {
+    assert.equal(readAngelEyes(invalid), undefined);
+  }
+  const unlit = new Object3D();
+  const lit = new Object3D();
+  const rearLamp = new Object3D();
+  setAngelEyes({ unlit, lit }, false);
+  assert.deepEqual([unlit.visible, lit.visible, rearLamp.visible], [true, false, true]);
+  setAngelEyes({ unlit, lit }, true);
+  assert.deepEqual([unlit.visible, lit.visible, rearLamp.visible], [false, true, true]);
+});
+
+test("exhaust tip finishes preserve a texture shared with another exhaust mesh", () => {
+  const texture = new Texture();
+  const shared = new MeshStandardMaterial({ color: "#94969b", map: texture });
+  const geometry = new BoxGeometry();
+  const tips = new Mesh(geometry, shared);
+  const muffler = new Mesh(geometry, shared);
+  const tipMaterials = captureFinishMaterials(isolateMeshMaterials(tips));
+  applyFinish(tipMaterials, { color: "#3e3f43", metalness: .24, roughness: .42, clearcoat: .16, clearcoatRoughness: .3, specularIntensity: .82 });
+  assert.equal(tips.material.color.getHexString(), "3e3f43");
+  assert.equal(tips.material.map, texture);
+  assert.equal(muffler.material.color.getHexString(), "94969b");
+  applyFinish(tipMaterials, null);
+  assert.equal(tips.material.color.getHexString(), "94969b");
 });

@@ -9,6 +9,15 @@ function localDemoFiles(demo: Record<string, string | undefined>): Plugin {
     ["/__carlab_demo/model", { path: model, extension: ".glb", type: "model/gltf-binary" }],
     ["/__carlab_demo/poster", { path: poster, extension: ".png", type: "image/png" }]
   ]);
+  const metadata = {
+    "X-CarLab-Paint-Material": demo.CARLAB_DEMO_PAINT_MATERIAL,
+    "X-CarLab-Wheel-Material": demo.CARLAB_DEMO_WHEEL_MATERIAL,
+    "X-CarLab-Front-Axis": demo.CARLAB_DEMO_FRONT_AXIS,
+    "X-CarLab-Cabin-Camera": demo.CARLAB_DEMO_CABIN_CAMERA,
+    "X-CarLab-Exhaust-Node": demo.CARLAB_DEMO_EXHAUST_NODE,
+    "X-CarLab-Angel-Eyes": demo.CARLAB_DEMO_ANGEL_EYES
+  };
+  const modelHeaders = Object.fromEntries(Object.entries(metadata).flatMap(([name, value]) => value ? [[name, encodeURIComponent(value)]] : []));
 
   return {
     name: "carlab-local-demo-files",
@@ -40,9 +49,7 @@ function localDemoFiles(demo: Record<string, string | undefined>): Plugin {
             "Cross-Origin-Resource-Policy": "same-origin",
             "X-CarLab-File-Name": encodeURIComponent(basename(source.path)),
             "X-CarLab-Has-Poster": isModel && poster ? "1" : "0",
-            ...(isModel && demo.CARLAB_DEMO_PAINT_MATERIAL ? { "X-CarLab-Paint-Material": encodeURIComponent(demo.CARLAB_DEMO_PAINT_MATERIAL) } : {}),
-            ...(isModel && demo.CARLAB_DEMO_WHEEL_MATERIAL ? { "X-CarLab-Wheel-Material": encodeURIComponent(demo.CARLAB_DEMO_WHEEL_MATERIAL) } : {}),
-            ...(isModel && demo.CARLAB_DEMO_FRONT_AXIS ? { "X-CarLab-Front-Axis": encodeURIComponent(demo.CARLAB_DEMO_FRONT_AXIS) } : {})
+            ...(isModel ? modelHeaders : {})
           });
           response.end(request.method === "HEAD" ? undefined : bytes);
         } catch {

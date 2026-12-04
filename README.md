@@ -19,6 +19,16 @@ For a demo that loads a file automatically, set `VITE_CARLAB_DEMO_DEFAULT=true` 
 
 Set `CARLAB_DEMO_FRONT_AXIS` to `+x`, `-x`, `+z` or `-z` to enable exterior camera presets for the configured model. Set `CARLAB_DEMO_PAINT_MATERIAL` to the exact glTF body material name to enable color swatches. Paint presets set color, metalness and roughness in memory and add a clearcoat to materials that support it. The studio uses softbox reflections. Paint changes preserve the original texture maps and the **Original** swatch restores the source material values.
 
-Set `CARLAB_DEMO_WHEEL_MATERIAL` to a glTF material used only by the rims to enable **Polished Silver**, **Satin Bronze** and **Gunmetal**. The wheel swatches apply and restore finishes independently of the body paint. The supplied M3 uses `wheel` for its four rims.
+Set `CARLAB_DEMO_WHEEL_MATERIAL` to a glTF material used only by the rims to enable **Polished Silver**, **Satin Bronze**, **Gunmetal** and **Satin Black**. The wheel swatches apply and restore finishes independently of the body paint. The supplied M3 uses `wheel` for its four rims.
+
+The supplied M3 also supports these optional `.env.local` settings:
+
+```dotenv
+CARLAB_DEMO_CABIN_CAMERA=-0.135,0.78,-0.29,0.89,0.49,-0.10
+CARLAB_DEMO_EXHAUST_NODE=exhaust.smd
+CARLAB_DEMO_ANGEL_EYES="lit.smd|lit_1.smd|72|288"
+```
+
+The cabin camera takes an eye position and look target in source-model coordinates. Choose **Interior** and drag or use the arrow keys to look around. The exhaust setting names the tip mesh and enables stock, chrome, brushed titanium and black finishes. The angel-eye setting names the unlit and lit glTF nodes followed by the first halo geometry index and index count. Toggle **Angel eyes** to switch the rings and use **Front** and **Night** to inspect them.
 
 Switch between **Day** and **Night** to inspect the same paint under different studio lighting. **Photo mode** expands the scene to fill the browser window and keeps the current camera angle, zoom and finish. Select **Exit photo mode** or press `Escape` to return. When the 3D viewport has focus, use the arrow keys to orbit and `+` or `-` to zoom.

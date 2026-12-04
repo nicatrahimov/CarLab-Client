@@ -1,9 +1,10 @@
 import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { Color, Mesh, MeshBasicMaterial, NeutralToneMapping, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Scene } from "three";
+import { Color, Mesh, MeshBasicMaterial, NeutralToneMapping, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Scene, Vector3 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { LocalModel } from "./localModel";
-import { applyFinish, cameraDirection, type FinishMaterial, type FrontAxis, type GarageView, type MaterialFinish } from "./garageControls";
+import { applyFinish, cameraDirection, setAngelEyes, type AngelEyes, type CabinCamera, type FinishMaterial, type FrontAxis,
+  type GarageView, type MaterialFinish } from "./garageControls";
 
 const softboxes = [
   { position: [1.9, 5, .65], width: 6.6, height: 2.8, tint: "#fff1e4", intensity: 7.0 },
@@ -57,7 +58,9 @@ function StudioEnvironment({ intensity }: { intensity: number }) {
   return null;
 }
 
-function CameraControls({ height, reset, frontAxis, view }: { height: number; reset: number; frontAxis?: FrontAxis; view: GarageView }) {
+function CameraControls({ height, reset, frontAxis, view, cabin }: {
+  height: number; reset: number; frontAxis?: FrontAxis; view: GarageView; cabin?: CabinCamera;
+}) {
   const { camera, gl, invalidate, size } = useThree();
   const lastFrame = useRef<{ reset: number; view: GarageView; frontAxis?: FrontAxis; height: number; distance: number } | null>(null);
   useLayoutEffect(() => {
@@ -67,34 +70,49 @@ function CameraControls({ height, reset, frontAxis, view }: { height: number; re
     controls.minDistance = 2.8;
     controls.maxDistance = 27;
     controls.maxPolarAngle = Math.PI * .49;
-    controls.target.set(0, height / 2, 0);
     const distance = Math.min(controls.maxDistance, Math.max(4.8, 8.9 * size.height / Math.max(1, size.width), height * 1.9));
     const last = lastFrame.current;
-    if (last && last.reset === reset && last.frontAxis === frontAxis && last.view === view && last.height === height) {
-      camera.position.sub(controls.target).multiplyScalar(distance / last.distance).add(controls.target);
+    const keepPose = last && last.reset === reset && last.frontAxis === frontAxis && last.view === view && last.height === height;
+    if (cabin) {
+      const lookDistance = .002;
+      controls.enableZoom = false;
+      controls.minDistance = lookDistance;
+      controls.maxDistance = lookDistance;
+      controls.minPolarAngle = .25;
+      controls.maxPolarAngle = Math.PI - .25;
+      if (!keepPose) camera.position.copy(cabin.eye);
+      const direction = keepPose ? camera.getWorldDirection(new Vector3()) : cabin.lookAt.clone().sub(cabin.eye).normalize();
+      controls.target.copy(camera.position).addScaledVector(direction, lookDistance);
     } else {
-      camera.position.copy(cameraDirection(frontAxis, view).multiplyScalar(distance).add(controls.target));
+      controls.target.set(0, height / 2, 0);
+      if (keepPose) camera.position.sub(controls.target).multiplyScalar(distance / last.distance).add(controls.target);
+      else camera.position.copy(cameraDirection(frontAxis, view).multiplyScalar(distance).add(controls.target));
     }
     lastFrame.current = { reset, view, frontAxis, height, distance };
-    if (camera instanceof PerspectiveCamera) camera.updateProjectionMatrix();
+    if (camera instanceof PerspectiveCamera) {
+      camera.fov = cabin ? 66 : 39;
+      camera.near = cabin ? .025 : .05;
+      camera.updateProjectionMatrix();
+    }
     controls.update();
     const refresh = () => invalidate();
+    const keyboardStep = cabin ? -.12 : .12;
     const handleKeys = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       switch (event.key) {
-        case "ArrowLeft": controls.rotateLeft(.12); break;
-        case "ArrowRight": controls.rotateLeft(-.12); break;
-        case "ArrowUp": controls.rotateUp(.12); break;
-        case "ArrowDown": controls.rotateUp(-.12); break;
+        case "ArrowLeft": controls.rotateLeft(keyboardStep); break;
+        case "ArrowRight": controls.rotateLeft(-keyboardStep); break;
+        case "ArrowUp": controls.rotateUp(keyboardStep); break;
+        case "ArrowDown": controls.rotateUp(-keyboardStep); break;
         case "+":
-        case "=": controls.dollyIn(.88); break;
-        case "-": controls.dollyOut(.88); break;
+        case "=": if (controls.enableZoom) controls.dollyIn(.88); break;
+        case "-": if (controls.enableZoom) controls.dollyOut(.88); break;
         default: return;
       }
       event.preventDefault();
     };
     canvas.tabIndex = 0;
-    canvas.setAttribute("aria-label", "3D vehicle. Arrow keys orbit. Plus and minus zoom.");
+    canvas.setAttribute("aria-label", cabin ? "3D cabin. Arrow keys look around." : "3D vehicle. Arrow keys orbit. Plus and minus zoom.");
     canvas.addEventListener("keydown", handleKeys);
     controls.addEventListener("change", refresh);
     invalidate();
@@ -103,7 +121,7 @@ function CameraControls({ height, reset, frontAxis, view }: { height: number; re
       controls.removeEventListener("change", refresh);
       controls.dispose();
     };
-  }, [camera, gl, height, invalidate, reset, frontAxis, view, size.height, size.width]);
+  }, [camera, gl, height, invalidate, reset, frontAxis, view, cabin, size.height, size.width]);
   return null;
 }
 
@@ -116,11 +134,21 @@ function Finish({ materials, finish }: { materials: FinishMaterial[]; finish: Ma
   return null;
 }
 
-export function GarageScene({ model, reset, frontAxis, view, paint, wheels, lighting }: {
+function Lights({ eyes, enabled }: { eyes?: AngelEyes; enabled: boolean }) {
+  const { invalidate } = useThree();
+  useLayoutEffect(() => {
+    setAngelEyes(eyes, enabled);
+    invalidate();
+  }, [enabled, eyes, invalidate]);
+  return null;
+}
+
+export function GarageScene({ model, reset, frontAxis, view, paint, wheels, exhaust, angelEyesOn, lighting }: {
   model: LocalModel; reset: number; frontAxis?: FrontAxis; view: GarageView; paint: MaterialFinish | null;
-  wheels: MaterialFinish | null; lighting: GarageLighting;
+  wheels: MaterialFinish | null; exhaust: MaterialFinish | null; angelEyesOn: boolean; lighting: GarageLighting;
 }) {
   const preset = lightingPresets[lighting];
+  const cabin = view === "interior" ? model.cabinCamera : undefined;
   return (
     <Canvas shadows dpr={[1, 1.6]} frameloop="demand" camera={{ fov: 39, near: .05, far: 120 }}
       gl={{ toneMapping: NeutralToneMapping, toneMappingExposure: .95 }}>
@@ -129,6 +157,9 @@ export function GarageScene({ model, reset, frontAxis, view, paint, wheels, ligh
       <StudioEnvironment intensity={preset.environment} />
       <Finish materials={model.paintMaterials} finish={paint} />
       <Finish materials={model.wheelMaterials} finish={wheels} />
+      <Finish materials={model.exhaustMaterials} finish={exhaust} />
+      <Lights eyes={model.angelEyes} enabled={angelEyesOn} />
+      {cabin && <pointLight position={[cabin.eye.x, cabin.eye.y + .12, cabin.eye.z]} color="#fff0dd" intensity={.45} distance={2} />}
       <hemisphereLight color={preset.sky} groundColor="#54606b" intensity={preset.ambient} />
       <directionalLight color={preset.key} intensity={preset.keyIntensity} position={[4, 8, 5]} castShadow
         shadow-mapSize={[1024, 1024]} shadow-camera-left={-5} shadow-camera-right={5}
@@ -141,7 +172,7 @@ export function GarageScene({ model, reset, frontAxis, view, paint, wheels, ligh
       <group scale={model.scale}>
         <group position={model.offset}><primitive object={model.scene} /></group>
       </group>
-      <CameraControls height={model.height} reset={reset} frontAxis={frontAxis} view={view} />
+      <CameraControls height={model.height} reset={reset} frontAxis={frontAxis} view={view} cabin={cabin} />
     </Canvas>
   );
 }

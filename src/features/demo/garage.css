@@ -16,7 +16,7 @@
   font-size: .875rem;
 }
 .garage-views button:hover, .garage-studio button:hover, .garage-exit-photo:hover { background: #303d34; }
-.garage-lighting button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.garage-studio button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 .garage-finish-label { display: block; color: #d5ded3; margin-inline: .25rem .65rem; font-size: .85rem; }
 .garage-swatch { display: grid; width: 44px; min-width: 44px; place-content: center; padding: 0; border-radius: 50%; background: transparent; }
 .garage-swatch span { display: block; width: 25px; height: 25px; border: 1px solid #adb7ac; border-radius: 50%; }
